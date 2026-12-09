@@ -1,0 +1,79 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+env:
+  ACESTEP_COMMIT: 973517b   # pinned acestep.cpp revision (MIT)
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows-x64 }
+          - { os: macos-14, name: macos-arm64 }
+          - { os: ubuntu-24.04, name: linux-x64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch acestep.cpp
+        shell: bash
+        run: |
+          git clone --recurse-submodules https://github.com/ServeurpersoCom/acestep.cpp.git src-ace
+          git -C src-ace checkout "$ACESTEP_COMMIT"
+          git -C src-ace submodule update --init --recursive
+      - name: Vulkan SDK (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install vulkan-sdk -y --no-progress
+      - name: Vulkan (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libvulkan-dev glslc spirv-headers
+      - name: Build acestep.cpp
+        shell: bash
+        working-directory: src-ace
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            export VULKAN_SDK="$(ls -d /c/VulkanSDK/* | tail -1)"
+            cmake -B build -G "Visual Studio 17 2022" -A x64 -DGGML_VULKAN=ON -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+            cmake --build build --config Release -j 4
+          elif [ "$RUNNER_OS" = "Linux" ]; then
+            cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON -DCMAKE_BUILD_RPATH='$ORIGIN' -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON
+            cmake --build build -j 4
+          else
+            cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_BUILD_RPATH='@loader_path' -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON
+            cmake --build build -j 4
+          fi
+      - name: Collect binaries and smoke test
+        shell: bash
+        run: |
+          mkdir -p ace
+          find src-ace/build -type f \( -name 'ace-lm' -o -name 'ace-lm.exe' -o -name 'ace-synth' -o -name 'ace-synth.exe' \
+            -o -name '*.dll' -o -name '*.so' -o -name '*.so.*' -o -name '*.dylib' \) -not -path '*/CMakeFiles/*' -exec cp {} ace/ \;
+          ls -la ace
+          out=$(./ace/ace-lm* 2>&1 || true); echo "$out" | head -5; echo "$out" | grep -q "Usage"
+      - name: Package
+        shell: bash
+        run: |
+          VER="${GITHUB_REF_NAME:-dev}"
+          PKG="audiogen-$VER-${{ matrix.name }}"
+          mkdir "$PKG"
+          cp -r audiogen commands ace setup.py install.ps1 install.sh README.md LICENSE "$PKG/"
+          if [ "$RUNNER_OS" = "Windows" ]; then 7z a "$PKG.zip" "$PKG" >/dev/null; else zip -qr "$PKG.zip" "$PKG"; fi
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.name }}", path: "audiogen-*.zip" }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: Publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "$GITHUB_REF_NAME" dist/*.zip --repo "$GITHUB_REPOSITORY" --title "audiogen $GITHUB_REF_NAME" --generate-notes
