@@ -18,5 +18,8 @@ for name, launcher in OS.items():
         info = zipfile.ZipInfo(launcher)
         info.external_attr = 0o755 << 16  # keep +x for the shell launcher
         with open(os.path.join(ROOT, launcher), "rb") as f:
-            z.writestr(info, f.read(), zipfile.ZIP_DEFLATED)
+            data = f.read()
+        if launcher.endswith(".sh"):
+            data = data.replace(b"\r\n", b"\n")  # CRLF would break the shebang on Linux/macOS
+        z.writestr(info, data, zipfile.ZIP_DEFLATED)
     print(path)
