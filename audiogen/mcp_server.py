@@ -59,5 +59,24 @@ def generate_music(caption: str, lyrics: str = "[Instrumental]", seconds: int = 
     return _job(lambda: core.music(caption, lyrics, seconds, language), f"Music: {caption}")
 
 
+# Prompts show up as slash commands in Claude Desktop / claude.ai chat ("/" or "+" menu).
+@mcp.prompt(name="generate-sfx", description="Sound-Effekt lokal generieren (Stable Audio 3 SFX)")
+def p_sfx(beschreibung: str, sekunden: str = "6") -> str:
+    return (f"Nutze das Tool generate_sfx für diesen Sound-Effekt: {beschreibung}. Dauer {sekunden} Sekunden. "
+            "Übersetze die Beschreibung knapp ins Englische und gib die Datei im Chat aus.")
+
+
+@mcp.prompt(name="generate-music", description="Musik lokal generieren (ACE-Step 1.5)")
+def p_music(stil: str, songtext: str = "", sekunden: str = "60") -> str:
+    lyr = f"Songtext (mit [Verse]/[Chorus]-Tags): {songtext}" if songtext else "Instrumental, ohne Gesang."
+    return (f"Nutze das Tool generate_music für einen Song im Stil: {stil}. {lyr} Dauer {sekunden} Sekunden. "
+            "Schreibe die Caption knapp auf Englisch und gib die Datei im Chat aus.")
+
+
+@mcp.prompt(name="generate-speech", description="Text lokal vorlesen lassen (Piper, Deutsch/Englisch)")
+def p_speech(text: str, sprache: str = "de") -> str:
+    return f"Nutze das Tool generate_speech mit lang={sprache} und diesem Text, unverändert: {text}. Gib die Datei im Chat aus."
+
+
 if __name__ == "__main__":
     mcp.run()
