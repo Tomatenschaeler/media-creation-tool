@@ -95,7 +95,7 @@ def t_edit_image(a, tick):
     if not os.path.isfile(src):
         raise RuntimeError("image not found: " + src)
     path = os.path.join(OUT, f"edit_{int(time.time())}.png")
-    run([*qwen_args(), "-r", src, "-p", a["instruction"], "--cfg-scale", "2.5", "-s", str(a.get("seed", -1)),
+    run([*qwen_args(), "-r", src, "-p", a["instruction"], "--cfg-scale", "1.5", "-s", str(a.get("seed", -1)),
          "-o", path], 3600, tick)
     return [img(path), txt("Saved: " + path)]
 
