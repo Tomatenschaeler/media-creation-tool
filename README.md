@@ -1,7 +1,7 @@
 # Media Creation Tool
 
 Bilder, Videos, Musik, Sound-Effekte und Sprache komplett lokal auf dem eigenen Windows-PC erzeugen.
-Als native Desktop-App und direkt im Chat von Claude, LM Studio oder anderen MCP-Clients.
+Als native Desktop-App (mit Viewer für Bilder, Videos und Audio, Darkmode, Export und Bild-Import zum Bearbeiten) und direkt im Chat von Claude, LM Studio oder anderen MCP-Clients.
 Keine Cloud, kein Konto, keine Inhaltsfilter des Tools.
 
 | Was | Modell | Slash-Befehl |
