@@ -13,8 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, name: windows-x64 }
-          - { os: macos-14, name: macos-arm64 }
+          - { os: windows-2022, name: windows-x64 }
+          - { os: macos-15, name: macos-arm64 }
           - { os: ubuntu-24.04, name: linux-x64 }
     runs-on: ${{ matrix.os }}
     steps:
@@ -51,8 +51,8 @@ jobs:
         shell: bash
         run: |
           mkdir -p ace
-          find src-ace/build -type f \( -name 'ace-lm' -o -name 'ace-lm.exe' -o -name 'ace-synth' -o -name 'ace-synth.exe' \
-            -o -name '*.dll' -o -name '*.so' -o -name '*.so.*' -o -name '*.dylib' \) -not -path '*/CMakeFiles/*' -exec cp {} ace/ \;
+          find src-ace/build \( -type f -o -type l \) \( -name 'ace-lm' -o -name 'ace-lm.exe' -o -name 'ace-synth' -o -name 'ace-synth.exe' \
+            -o -name '*.dll' -o -name '*.so' -o -name '*.so.*' -o -name '*.dylib' \) -not -path '*/CMakeFiles/*' -exec cp -L {} ace/ \;
           ls -la ace
           out=$(./ace/ace-lm* 2>&1 || true); echo "$out" | head -5; echo "$out" | grep -q "Usage"
       - name: Package
