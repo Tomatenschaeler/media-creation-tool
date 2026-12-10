@@ -1,4 +1,4 @@
-"""The six generators with their argument schemas; shared by the MCP server, the web client and the CLI."""
+"""The six generators with their argument schemas; shared by the MCP server, the desktop app and the CLI."""
 import core
 
 S, I, N = {"type": "string"}, {"type": "integer"}, {"type": "number"}
@@ -27,9 +27,20 @@ TOOLS = {
         "Generate a short video locally from a text prompt (Wan2.2 5B, 1-5 s). Takes several minutes.",
         _schema({"prompt": S, "seconds": N, "width": I, "height": I, "seed": I}, ["prompt"])),
     "generate_speech": (
-        lambda a: core.speech(a["text"], a.get("lang", "de")),
-        "Read text aloud locally (Piper). lang: 'de' or 'en'. Returns a WAV.",
-        _schema({"text": S, "lang": {"type": "string", "enum": ["de", "en"]}}, ["text"])),
+        lambda a: core.speech(a["text"], a.get("lang", "de"), a.get("voice", "ryan"), a.get("ref_audio", ""),
+                              a.get("ref_text", "")),
+        "Read text aloud locally (Qwen3-TTS, 10 languages). voice: female serena/vivian/ono_anna/sohee, male "
+        "ryan/aiden/uncle_fu/eric/dylan, 'thorsten' (fast, de/en only) or 'my:<name>' for a saved cloned voice. "
+        "Voice cloning: pass ref_audio = absolute path of a 5-30 s sample (any format) and optionally ref_text = "
+        "its exact transcript for a closer match. Returns a WAV.",
+        _schema({"text": S, "lang": {"type": "string", "enum": list(core.LANGS)}, "voice": S,
+                 "ref_audio": {"type": "string", "description": "absolute path of a voice sample to clone"},
+                 "ref_text": {"type": "string", "description": "transcript of the sample (optional)"}}, ["text"])),
+    "save_voice": (
+        lambda a: core.save_voice(a["name"], a["audio_path"], a.get("transcript", "")),
+        "Save a voice sample (5-30 s, any audio format) under a name, to reuse it later as voice 'my:<name>' "
+        "in generate_speech. Returns the voice id.",
+        _schema({"name": S, "audio_path": S, "transcript": S}, ["name", "audio_path"])),
     "generate_sfx": (
         lambda a: core.sfx(a["prompt"], int(a.get("seconds", 6))),
         "Generate a sound effect locally (Stable Audio 3 Small SFX). English prompt, 1-30 s. Returns a WAV.",
@@ -53,8 +64,10 @@ PROMPTS = {
     "generate-video": ("Video lokal generieren (Wan2.2 5B)",
                        "Nutze das Tool generate_video für: {r}. Prompt auf Englisch mit Bewegung und Kamera. "
                        "Sag vorher, dass es mehrere Minuten dauert."),
-    "generate-speech": ("Text lokal vorlesen (Piper, de/en)",
-                        "Nutze das Tool generate_speech mit diesem Text, unverändert (Sprache erkennen, de oder en): {r}"),
+    "generate-speech": ("Text lokal vorlesen (10 Sprachen, 9 Stimmen, Stimme klonen)",
+                        "Nutze das Tool generate_speech mit diesem Text, unverändert. Erkenne die Sprache. Wird eine "
+                        "Stimme genannt (z. B. weiblich, männlich, Name) oder eine Audiodatei zum Nachmachen, setze "
+                        "voice bzw. ref_audio passend: {r}"),
     "generate-sfx": ("Sound-Effekt lokal generieren (Stable Audio 3)",
                      "Nutze das Tool generate_sfx für diesen Sound-Effekt, Beschreibung knapp auf Englisch: {r}"),
     "generate-music": ("Musik lokal generieren (ACE-Step 1.5)",

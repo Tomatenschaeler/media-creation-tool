@@ -37,7 +37,9 @@ def call_tool(rid, p):
         with gpu_lock:  # one job at a time
             path = TOOLS[p["name"]][0](p.get("arguments") or {})
         content = [txt(f"Saved: {path}")]
-        if path.suffix in (".mp4", ".webm", ".avi"):
+        if not isinstance(path, Path):  # save_voice returns a voice id
+            content, shown = [txt(f"Gespeichert als Stimme: {path}")], None
+        elif path.suffix in (".mp4", ".webm", ".avi"):
             frame = core.poster(path)
             shown = media(frame) if frame else None
         else:

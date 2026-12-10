@@ -1,8 +1,16 @@
 # Media Creation Tool
 
 Bilder, Videos, Musik, Sound-Effekte und Sprache komplett lokal auf dem eigenen Windows-PC erzeugen.
-Als native Desktop-App (mit Viewer für Bilder, Videos und Audio, Darkmode, Export und Bild-Import zum Bearbeiten) und direkt im Chat von Claude, LM Studio oder anderen MCP-Clients.
-Keine Cloud, kein Konto, keine Inhaltsfilter des Tools.
+Du nutzt es als native Windows-App (WinUI 3) oder direkt im Chat von Claude, LM Studio und anderen MCP-Clients.
+Es braucht keine Cloud und kein Konto, und das Tool selbst filtert keine Inhalte.
+
+**Die App:**
+- **Erstellen:** Links beschreibst du, was entstehen soll, in der Mitte erscheint das Ergebnis. Bilder lassen sich zoomen, Videos und Audio laufen im eingebauten Player.
+- **Verlauf:** Unten liegt ein Filmstreifen mit allem, was bisher entstanden ist.
+- **Import und Export:**
+  - Eigene Bilder importierst du per Knopf oder Drag & Drop und bearbeitest sie dann.
+  - Fertige Dateien exportierst du an einen beliebigen Ort.
+- **Darstellung:** Hell, dunkel oder wie Windows eingestellt.
 
 | Was | Modell | Slash-Befehl |
 | --- | --- | --- |
@@ -11,14 +19,16 @@ Keine Cloud, kein Konto, keine Inhaltsfilter des Tools.
 | Video | Wan2.2 TI2V 5B | `/generate-video` |
 | Musik | ACE-Step 1.5 | `/generate-music` |
 | Sound-Effekt | Stable Audio 3 Small SFX | `/generate-sfx` |
-| Sprache | Piper (Deutsch, Englisch) | `/generate-speech` |
+| Stimme | Qwen3-TTS: 10 Sprachen, 4 weibliche + 5 männliche Stimmen, Stimme klonen aus 5–30 s Audio; Piper (schnell, de/en) | `/generate-speech` |
+
+**Stimme klonen:** Nimm in der App unter „Stimme › Stimme klonen“ eine Probe auf oder wähle eine Audiodatei und vergib einen Namen. Danach steht die Stimme bei den anderen Stimmen und spricht alle 10 Sprachen. Klone nur Stimmen, für die du die Erlaubnis hast.
 
 ## Installation (Windows 10/11)
 
 1. Zip aus [Releases](../../releases) laden und dorthin entpacken, wo es bleiben soll (z. B. `D:\media-creation-tool`).
 2. `install.bat` doppelklicken.
 
-Alles landet in diesem einen Ordner: Python, Engines, Modelle (insgesamt ca. 34 GB) und Ergebnisse (`out\`).
+Alles landet in diesem einen Ordner: Python, Engines, Modelle (insgesamt ca. 39 GB) und Ergebnisse (`out\`).
 Teile weglassen: `install.bat --skip video music`. Ein abgebrochener Download geht beim nächsten Start weiter.
 Der Installer legt die Verknüpfung „Media Creation Tool“ auf Desktop und im Startmenü an und verbindet
 Claude Desktop, Claude Code und LM Studio automatisch (danach neu starten). Andere MCP-Clients:

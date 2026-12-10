@@ -12,3 +12,8 @@ mcp-snippet.json
 __pycache__/
 *.pyc
 tts/
+gui/
+app/bin/
+app/obj/
+voices/
+settings.json

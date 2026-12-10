@@ -50,12 +50,19 @@ jobs:
           find src-tts/build -path "*Release*" -name "*.dll" -exec cp {} tts/ \;
           ls tts; ./tts/qwen-tts.exe --help 2>&1 | head -20 || true
           test -f tts/qwen-tts.exe
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "9.0.x" }
+      - name: Build desktop app (WinUI 3, self-contained)
+        shell: bash
+        run: |
+          dotnet publish app/MediaCreationTool.csproj -c Release -p:Platform=x64 -o gui
+          test -f gui/MediaCreationTool.exe
       - name: Package
         shell: bash
         run: |
           PKG="media-creation-tool"
           mkdir "$PKG"
-          cp -r mct commands tests ace tts setup.py install.bat README.md LICENSE "$PKG/"
+          cp -r mct commands ace tts gui setup.py install.bat README.md LICENSE "$PKG/"
           7z a "$PKG-${GITHUB_REF_NAME:-dev}-windows-x64.zip" "$PKG" >/dev/null
       - uses: actions/upload-artifact@v4
         with: { name: windows-x64, path: "media-creation-tool-*.zip" }

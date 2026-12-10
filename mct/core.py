@@ -26,15 +26,20 @@ def _need(*files) -> list:
     return [SD_MODELS / f for f in files]
 
 
-def _run(cmd, timeout):
+def _run(cmd, timeout, stdin=None):
     exe = Path(cmd[0])
     env = dict(os.environ)
     if os.environ.get("MCT_GPU"):  # index of the Vulkan GPU to use
         env["GGML_VK_VISIBLE_DEVICES"] = os.environ["MCT_GPU"]
     p = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, errors="replace", timeout=timeout,
-                       cwd=exe.parent, env=env, creationflags=NO_WINDOW)
+                       cwd=exe.parent, env=env, creationflags=NO_WINDOW, input=stdin, encoding="utf-8")
     if p.returncode:
         raise RuntimeError(f"{exe.name} failed:\n{(p.stderr or p.stdout)[-1500:]}")
+
+
+def _ffmpeg():
+    local = HOME / "tools" / "ffmpeg.exe"  # installed by setup.py
+    return str(local) if local.is_file() else shutil.which("ffmpeg")
 
 
 def _out(prefix: str, ext: str) -> Path:
@@ -104,7 +109,7 @@ def video(prompt: str, seconds: float = 2.0, width: int = 832, height: int = 480
 
 def poster(video_path: Path):
     """First frame as JPEG (needs ffmpeg), so chats that cannot play video still show something."""
-    ff = shutil.which("ffmpeg")
+    ff = _ffmpeg()
     if not ff:
         return None
     jpg = video_path.with_suffix(".jpg")
@@ -115,19 +120,101 @@ def poster(video_path: Path):
 
 # ---------- audio ----------
 
-_voices = {}
+TTS_MODELS = HOME / "models" / "tts"
+VOICE_DIR = HOME / "voices"  # cloned voices: <name>.wav (24 kHz mono) + optional <name>.txt transcript
+LANGS = {"de": "German", "en": "English", "fr": "French", "es": "Spanish", "it": "Italian", "pt": "Portuguese",
+         "ru": "Russian", "ja": "Japanese", "ko": "Korean", "zh": "Chinese"}
+# Qwen3-TTS CustomVoice speakers; every speaker can speak every language above.
+VOICES = {"serena": ("Serena", "f", "warm"), "vivian": ("Vivian", "f", "hell"), "ono_anna": ("Anna", "f", "freundlich"),
+          "sohee": ("Sohee", "f", "sanft"), "ryan": ("Ryan", "m", "kräftig"), "aiden": ("Aiden", "m", "locker"),
+          "uncle_fu": ("Fu", "m", "tief"), "eric": ("Eric", "m", "lebhaft"), "dylan": ("Dylan", "m", "jugendlich"),
+          "thorsten": ("Thorsten", "m", "schnell, de/en")}  # thorsten = Piper: seconds instead of a minute
+QTTS = ("qwen-talker-1.7b-customvoice-Q8_0.gguf", "qwen-talker-1.7b-base-Q8_0.gguf", "qwen-tokenizer-12hz-Q8_0.gguf")
+_piper = {}
 
 
-def speech(text: str, lang: str = "de") -> Path:
+def voices() -> list:
+    """Built-in voices plus the user's cloned voices, for UIs."""
+    out = [{"id": k, "name": n, "gender": g, "style": s} for k, (n, g, s) in VOICES.items()]
+    if VOICE_DIR.is_dir():
+        out += [{"id": "my:" + f.stem, "name": f.stem, "gender": "", "style": "eigene Stimme"}
+                for f in sorted(VOICE_DIR.glob("*.wav"))]
+    return out
+
+
+def _to_wav24(src: str, dst: Path):
+    """Any audio file -> 24 kHz mono WAV, the reference format qwen-tts expects."""
+    ff = _ffmpeg()
+    if not ff:
+        raise RuntimeError("ffmpeg fehlt (wird für Stimm-Proben gebraucht).")
+    p = subprocess.run([ff, "-y", "-i", src, "-ac", "1", "-ar", "24000", "-t", "30", str(dst)], capture_output=True,
+                       creationflags=NO_WINDOW)
+    if p.returncode or not dst.exists():
+        raise RuntimeError("Audio konnte nicht gelesen werden: " + src)
+
+
+def save_voice(name: str, audio_path: str, transcript: str = "") -> str:
+    """Store a voice sample so it can be reused as voice 'my:<name>'."""
+    name = "".join(c for c in name.strip() if c.isalnum() or c in " -_")[:40].strip()
+    if not name:
+        raise ValueError("Bitte einen Namen für die Stimme angeben.")
+    VOICE_DIR.mkdir(parents=True, exist_ok=True)
+    _to_wav24(audio_path, VOICE_DIR / f"{name}.wav")
+    (VOICE_DIR / f"{name}.txt").write_text(transcript.strip(), encoding="utf-8")
+    return "my:" + name
+
+
+def speech(text: str, lang: str = "de", voice: str = "ryan", ref_audio: str = "", ref_text: str = "") -> Path:
+    """voice = built-in id, 'my:<name>' (saved clone) or ignored when ref_audio is given (one-off clone)."""
+    if lang not in LANGS:
+        raise ValueError("lang must be one of " + ", ".join(LANGS))
+    if voice == "thorsten" and not ref_audio:
+        return _piper_speech(text, lang)
+    path = _out("speech", "wav")
+    tts = _find(HOME / "tts", "qwen-tts.exe")
+    talker_cv, talker_base, codec = (TTS_MODELS / f for f in QTTS)
+    cmd = [tts, "--codec", codec, "--lang", LANGS[lang], "-o", path]
+    if voice.startswith("my:") and not ref_audio:
+        ref_audio, ref_text = str(VOICE_DIR / f"{voice[3:]}.wav"), _read(VOICE_DIR / f"{voice[3:]}.txt")
+        if not Path(ref_audio).is_file():
+            raise RuntimeError("Gespeicherte Stimme nicht gefunden: " + voice[3:])
+    if ref_audio:
+        ref = path.with_name(path.stem + "_ref.wav")
+        _to_wav24(ref_audio, ref)
+        cmd += ["--model", talker_base, "--ref-wav", ref]
+        if ref_text.strip():  # with transcript: in-context cloning, closer to the original voice
+            txt = ref.with_suffix(".txt")
+            txt.write_text(ref_text.strip(), encoding="utf-8")
+            cmd += ["--ref-text", txt]
+    else:
+        if voice not in VOICES:
+            raise ValueError("unknown voice: " + voice)
+        cmd += ["--model", talker_cv, "--speaker", voice]
+    for f in (cmd[cmd.index("--model") + 1], codec):
+        if not Path(f).is_file():
+            raise RuntimeError("Missing model (run install.bat again): " + Path(f).name)
+    try:
+        _run(cmd, 1800, stdin=text)
+    finally:
+        for f in path.parent.glob(path.stem + "_ref.*"):
+            f.unlink(missing_ok=True)
+    return path
+
+
+def _read(p: Path) -> str:
+    return p.read_text(encoding="utf-8") if p.is_file() else ""
+
+
+def _piper_speech(text: str, lang: str) -> Path:
     from piper import PiperVoice
     prefix = {"de": "de_DE-thorsten", "en": "en_US-ryan"}.get(lang)
     if prefix is None:
-        raise ValueError("lang must be 'de' or 'en'")
-    if lang not in _voices:
-        _voices[lang] = PiperVoice.load(str(_find(HOME / "models" / "tts", f"{prefix}*.onnx")))
+        raise ValueError("Thorsten (schnell) kann nur Deutsch und Englisch.")
+    if lang not in _piper:
+        _piper[lang] = PiperVoice.load(str(_find(TTS_MODELS, f"{prefix}*.onnx")))
     path = _out("speech", "wav")
     with wave.open(str(path), "wb") as w:
-        _voices[lang].synthesize_wav(text, w)
+        _piper[lang].synthesize_wav(text, w)
     return path
 
 
@@ -171,5 +258,6 @@ def doctor() -> dict:
             "image_fast": sd and all((SD_MODELS / f).is_file() for f in FAST),
             "video": sd and all((SD_MODELS / f).is_file() for f in VIDEO),
             "speech": has(HOME / "models" / "tts", "de_DE-thorsten*.onnx"),
+            "voices": has(HOME / "tts", "qwen-tts.exe") and all((TTS_MODELS / f).is_file() for f in QTTS),
             "sfx": has(HOME / "sa3", "sa3-generate.exe") and has(HOME / "models" / "sfx", "*dit*Q8_0.gguf"),
             "music": has(HOME / "ace", "ace-synth.exe") and has(HOME / "models" / "ace", "acestep-v15-turbo-Q8_0.gguf")}

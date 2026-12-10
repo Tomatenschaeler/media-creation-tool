@@ -1,6 +1,6 @@
 """media-creation-tool installer (Windows). Started by install.bat; everything goes into this folder.
 
-  install.bat [--skip image fast video music sfx speech] [--accept-licenses] [--uninstall]
+  install.bat [--skip image fast video music sfx speech voices] [--accept-licenses] [--uninstall]
 
 Idempotent and resumable: run it again to finish an interrupted download.
 """
@@ -33,14 +33,17 @@ MODELS = {  # group -> [(repo/path, target dir)]
                ("rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/high/de_DE-thorsten-high.onnx.json", "models/tts"),
                ("rhasspy/piper-voices/resolve/main/en/en_US/ryan/high/en_US-ryan-high.onnx", "models/tts"),
                ("rhasspy/piper-voices/resolve/main/en/en_US/ryan/high/en_US-ryan-high.onnx.json", "models/tts")],
+    "voices": [("Serveurperso/Qwen3-TTS-GGUF/resolve/main/qwen-talker-1.7b-customvoice-Q8_0.gguf", "models/tts"),
+               ("Serveurperso/Qwen3-TTS-GGUF/resolve/main/qwen-talker-1.7b-base-Q8_0.gguf", "models/tts"),
+               ("Serveurperso/Qwen3-TTS-GGUF/resolve/main/qwen-tokenizer-12hz-Q8_0.gguf", "models/tts")],
     "music": [("Serveurperso/ACE-Step-1.5-GGUF/resolve/main/acestep-5Hz-lm-4B-Q8_0.gguf", "models/ace"),
               ("Serveurperso/ACE-Step-1.5-GGUF/resolve/main/Qwen3-Embedding-0.6B-Q8_0.gguf", "models/ace"),
               ("Serveurperso/ACE-Step-1.5-GGUF/resolve/main/acestep-v15-turbo-Q8_0.gguf", "models/ace"),
               ("Serveurperso/ACE-Step-1.5-GGUF/resolve/main/vae-BF16.gguf", "models/ace")],
 }
-SIZES = {"image": 10.5, "fast": 6.4, "video": 8.2, "sfx": 1.0, "speech": 0.25, "music": 7.7}  # GB
+SIZES = {"image": 10.5, "fast": 6.4, "video": 8.2, "sfx": 1.0, "speech": 0.25, "voices": 4.4, "music": 7.7}  # GB
 LICENSES = """Downloaded from their original sources (this tool does not redistribute them):
-  - stable-diffusion.cpp, sa3.cpp, acestep.cpp: MIT
+  - stable-diffusion.cpp, sa3.cpp, acestep.cpp, qwentts.cpp: MIT | Qwen3-TTS: Apache-2.0 | FFmpeg: GPL
   - Qwen Image 2.1, Qwen3-VL, Qwen3: Apache-2.0 | Z-Image-Turbo: Apache-2.0 | Wan2.2: Apache-2.0
   - Stable Audio 3 Small SFX: Stability AI Community License (free below USD 1M annual revenue)
   - T5Gemma encoder: Gemma Terms of Use | ACE-Step 1.5: MIT (check upstream for commercial use)
@@ -103,6 +106,19 @@ def install_sa3():
     shutil.rmtree(dl, ignore_errors=True)
 
 
+def install_ffmpeg():
+    """ffmpeg.exe into tools\\ (video posters, voice samples in any format)."""
+    exe = HOME / "tools" / "ffmpeg.exe"
+    if exe.exists():
+        return
+    print("Werkzeug: FFmpeg")
+    z = HOME / "tools" / "ffmpeg.zip"
+    download("https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip", z)
+    with zipfile.ZipFile(z) as f:
+        exe.write_bytes(f.read(next(n for n in f.namelist() if n.endswith("bin/ffmpeg.exe"))))
+    z.unlink()
+
+
 def install_models(groups):
     for g in groups:
         print(f"Modelle: {g} (~{SIZES[g]} GB)")
@@ -154,7 +170,7 @@ def shortcuts(remove=False):
             lnk.unlink(missing_ok=True)
             continue
         ps = (f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{lnk}');"
-              f"$s.TargetPath='{PY / 'pythonw.exe'}';$s.Arguments='\"{HOME / 'mct' / 'app.py'}\"';"
+              f"$s.TargetPath='{HOME / 'gui' / 'MediaCreationTool.exe'}';"
               f"$s.WorkingDirectory='{HOME}';$s.Description='Media Creation Tool';$s.Save()")
         subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=True)
 
@@ -177,8 +193,10 @@ def main():
         install_sd()
     if "sfx" in groups:
         install_sa3()
-    if "music" in groups and not (HOME / "ace" / "ace-synth.exe").exists():
-        sys.exit("ace\\ fehlt in diesem Paket (Release-Zip verwenden oder --skip music).")
+    for g, exe in (("music", "ace/ace-synth.exe"), ("voices", "tts/qwen-tts.exe")):
+        if g in groups and not (HOME / exe).exists():
+            sys.exit(f"{exe} fehlt in diesem Paket (Release-Zip verwenden oder --skip {g}).")
+    install_ffmpeg()
     install_models(groups)
     print("Verbinden:")
     register(); install_commands(); shortcuts()
