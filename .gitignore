@@ -1,0 +1,13 @@
+# runtime, all inside the install folder
+.venv/
+python/
+tools/
+.cache/
+sd/
+sa3/
+ace/
+models/
+out/
+mcp-snippet.json
+__pycache__/
+*.pyc
