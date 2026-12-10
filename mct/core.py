@@ -48,6 +48,10 @@ QWEN = ("qwen_image_2.1-Q4_K.gguf", "qwen_image_2.1_vae_bf16.safetensors",
         "Qwen3VL-8B-Instruct-Q4_K_M.gguf", "mmproj-Qwen3VL-8B-Instruct-F16.gguf")
 FAST = ("z_image_turbo-Q4_K.gguf", "ae.safetensors", "Qwen3-4B-Instruct-2507-Q4_K_M.gguf")
 VIDEO = ("Wan2.2-TI2V-5B-Q4_K_M.gguf", "wan2.2_vae.safetensors", "umt5-xxl-encoder-Q4_K_M.gguf")
+# Wan's official negative prompt (Chinese, as trained): oversaturated, static, blurry, low quality, deformed ...
+WAN_NEGATIVE = ("色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，"
+                "丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，"
+                "静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走")
 
 
 def _sd():
@@ -88,8 +92,9 @@ def video(prompt: str, seconds: float = 2.0, width: int = 832, height: int = 480
     fps = 16
     frames = max(5, int(seconds * fps) // 4 * 4 + 1)  # Wan needs 4n+1 frames
     stem = _out("video", "mp4").with_suffix("")
-    _run([_sd(), "--diffusion-model", m[0], "--vae", m[1], "--t5xxl", m[2], "-p", prompt, "--steps", "20",
-          "--cfg-scale", "5", "-W", w, "-H", h, "--video-frames", frames, "--fps", fps, "-s", seed,
+    _run([_sd(), "-M", "vid_gen", "--diffusion-model", m[0], "--vae", m[1], "--t5xxl", m[2], "-p", prompt,
+          "-n", WAN_NEGATIVE, "--steps", "20", "--cfg-scale", "6.0", "--sampling-method", "euler", "--flow-shift", "3.0",
+          "-W", w, "-H", h, "--video-frames", frames, "--fps", fps, "-s", seed,
           "--vae-tiling", "--offload-to-cpu", "-o", f"{stem}.mp4"], 3 * 3600)
     made = glob.glob(f"{stem}.*")
     if not made:
