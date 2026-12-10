@@ -41,10 +41,10 @@ jobs:
             cmake -B build -G "Visual Studio 17 2022" -A x64 -DGGML_VULKAN=ON -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
             cmake --build build --config Release -j 4
           elif [ "$RUNNER_OS" = "Linux" ]; then
-            cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON -DCMAKE_BUILD_RPATH='$ORIGIN' -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON
+            cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON -DCMAKE_INSTALL_RPATH='$ORIGIN' -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON
             cmake --build build -j 4
           else
-            cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_BUILD_RPATH='@loader_path' -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON
+            cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_RPATH='@loader_path' -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON
             cmake --build build -j 4
           fi
       - name: Collect binaries and smoke test
