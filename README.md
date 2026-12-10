@@ -1,7 +1,7 @@
 # audiogen
 
 Local music, speech and sound-effect generation for Claude, LM Studio and other MCP clients.
-Everything runs on your machine (GPU via Vulkan/Metal). Nothing is resident between requests.
+Everything runs on your machine (Windows, GPU via Vulkan). Nothing is resident between requests.
 
 | What | Model | Engine |
 |---|---|---|
@@ -11,16 +11,13 @@ Everything runs on your machine (GPU via Vulkan/Metal). Nothing is resident betw
 
 ## Install
 
-Download the zip for your OS from [Releases](../../releases), unzip, then:
+Download the Windows zip from [Releases](../../releases), unzip, then:
 
 ```powershell
-.\install.ps1            # Windows
-```
-```sh
-./install.sh             # macOS (Apple silicon) / Linux x64
+.\install.ps1
 ```
 
-Options: `--skip music` (saves 7.7 GB), `--accept-licenses`. Needs about 9 GB of disk and a Vulkan-capable GPU (Metal on Mac).
+Options: `--skip music` (saves 7.7 GB), `--accept-licenses`. Needs about 9 GB of disk and a Vulkan-capable GPU.
 The installer downloads models from their original Hugging Face repos, verifies the sa3.cpp archives by SHA-256,
 adds the `audiogen` launcher, the Claude slash commands, and registers the MCP server in
 Claude Desktop, Claude Code and LM Studio (existing configs are backed up as `*.audiogen.bak`).
@@ -37,8 +34,7 @@ reconnect the server in your client afterwards. ChatGPT only accepts remote MCP 
 
 ## Status
 
-Tested on Windows 11 (RX 9070, Vulkan). The macOS and Linux packages are built by CI and smoke-tested only for startup;
-inference there is untested. Linux arm64 and Intel Mac are not packaged.
+Windows x64 only. Tested on Windows 11 with an RX 9070.
 
 ## Licenses
 
