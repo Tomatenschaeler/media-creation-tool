@@ -14,12 +14,14 @@ Es braucht keine Cloud und kein Konto, und das Tool selbst filtert keine Inhalte
 
 | Was | Modell | Slash-Befehl |
 | --- | --- | --- |
-| Bild | Qwen Image 2.1 (beste Qualität), Z-Image-Turbo (schnell) | `/generate-image` |
-| Bild bearbeiten | Qwen Image 2.1 | `/edit-image` |
-| Video | Wan2.2 TI2V 5B | `/generate-video` |
+| Bild | Qwen Image 2.1, Z-Image-Turbo; optional FLUX.2 klein 4B, Chroma1-HD, FLUX.1 schnell, Juggernaut XL, Illustrious XL | `/generate-image` |
+| Bild bearbeiten | Qwen Image 2.1; optional FLUX.2 klein 4B, FLUX.1 Kontext dev | `/edit-image` |
+| Video | Wan2.2 TI2V 5B; optional Wan2.1 1.3B | `/generate-video` |
 | Musik | ACE-Step 1.5 | `/generate-music` |
 | Sound-Effekt | Stable Audio 3 Small SFX | `/generate-sfx` |
-| Stimme | Qwen3-TTS: 10 Sprachen, 4 weibliche + 5 männliche Stimmen, Stimme klonen aus 5–30 s Audio; Piper (schnell, de/en) | `/generate-speech` |
+| Stimme | Qwen3-TTS: 10 Sprachen, 4 weibliche + 5 männliche Stimmen, Stimme klonen aus 5–30 s Audio; Piper (schnell, de/en, optional 13 weitere Stimmen in 5 Sprachen) | `/generate-speech` |
+
+**Modelle in der App:** Unter „Modelle“ installierst und entfernst du alle Modelle mit einem Klick, filterbar nach Bereich, Größe (bis 5/8/12 GB) und Inhaltsfilter: *ohne Inhaltsfilter* (z. B. Chroma1-HD, Illustrious XL), *wenig gefiltert* oder *gefiltert* (z. B. FLUX). Gemeinsame Dateien (VAE, Text-Encoder) werden nur einmal geladen.
 
 **Stimme klonen:** Nimm in der App unter „Stimme › Stimme klonen“ eine Probe auf oder wähle eine Audiodatei und vergib einen Namen. Danach steht die Stimme bei den anderen Stimmen und spricht alle 10 Sprachen. Klone nur Stimmen, für die du die Erlaubnis hast.
 
@@ -28,8 +30,8 @@ Es braucht keine Cloud und kein Konto, und das Tool selbst filtert keine Inhalte
 1. Zip aus [Releases](../../releases) laden und dorthin entpacken, wo es bleiben soll (z. B. `D:\media-creation-tool`).
 2. `install.bat` doppelklicken.
 
-Alles landet in diesem einen Ordner: Python, Engines, Modelle (insgesamt ca. 39 GB) und Ergebnisse (`out\`).
-Teile weglassen: `install.bat --skip video music`. Ein abgebrochener Download geht beim nächsten Start weiter.
+Alles landet in diesem einen Ordner: Python, Engines, Modelle (empfohlene Modelle ca. 39 GB) und Ergebnisse (`out\`).
+Teile weglassen: `install.bat --skip wan22-5b ace-step-1.5` (Modell-IDs siehe `mct\models.py`). Ein abgebrochener Download geht beim nächsten Start weiter.
 Der Installer legt die Verknüpfung „Media Creation Tool“ auf Desktop und im Startmenü an und verbindet
 Claude Desktop, Claude Code und LM Studio automatisch (danach neu starten). Andere MCP-Clients:
 `mcp-snippet.json` im Ordner. ChatGPT nimmt nur Remote-MCP-Server und geht deshalb nicht.

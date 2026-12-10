@@ -1,6 +1,6 @@
 @echo off
 rem Media Creation Tool installer: everything (Python, engines, models) goes into this folder.
-rem Usage: install.bat [--skip video music ...] [--accept-licenses] [--uninstall]
+rem Usage: install.bat [--skip wan22-5b ace-step-1.5 ...] [--accept-licenses] [--uninstall]
 setlocal
 cd /d "%~dp0"
 set "UV_PYTHON_INSTALL_DIR=%~dp0python"

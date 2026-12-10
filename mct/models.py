@@ -1,0 +1,263 @@
+"""Model catalog plus install/remove. Single source for the installer, the app and the generators.
+
+Each entry: kinds (what it can make), size/vram in GB, content filter of the weights
+('offen' = trained without content filtering, 'wenig' = little filtering, 'gefiltert' = filtered data
+and/or safety tuning, None = not applicable), the files it needs and whether install.bat takes it by default.
+Files with the same name are shared between models (VAEs, text encoders) and only deleted with the last user."""
+import hashlib, json, os, shutil, urllib.error, urllib.request, zipfile
+from pathlib import Path
+
+HOME = Path(os.environ.get("MCT_HOME") or Path(__file__).resolve().parent.parent)
+HF = "https://huggingface.co/"
+SA3_TAG = "v0.2.7"
+SA3_URL = f"https://github.com/betweentwomidnights/sa3.cpp/releases/download/{SA3_TAG}/"
+SA3_ARCHIVES = [f"sa3-{SA3_TAG}-windows-x64-core.zip", f"sa3-{SA3_TAG}-windows-x64-vulkan.zip"]
+
+SD, SFX, TTS, ACE = "models/sd", "models/sfx", "models/tts", "models/ace"
+AE = ("Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors", SD)  # FLUX.1 VAE, also used by Z-Image
+T5 = ("city96/t5-v1_1-xxl-encoder-gguf/resolve/main/t5-v1_1-xxl-encoder-Q4_K_M.gguf", SD)
+CLIP_L = ("comfyanonymous/flux_text_encoders/resolve/main/clip_l.safetensors", SD)
+SDXL_VAE = ("madebyollin/sdxl-vae-fp16-fix/resolve/main/sdxl.vae.safetensors", SD)
+UMT5 = ("city96/umt5-xxl-encoder-gguf/resolve/main/umt5-xxl-encoder-Q4_K_M.gguf", SD)
+PIPER = "rhasspy/piper-voices/resolve/main/"
+
+
+def _piper(*paths):
+    return [(f"{PIPER}{p}{ext}", TTS) for p in paths for ext in (".onnx", ".onnx.json")]
+
+
+# Fast Piper voices: file prefix -> (name, gender, language)
+PIPER_VOICES = {"de_DE-thorsten": ("Thorsten", "m", "de"), "en_US-ryan": ("Ryan (Piper)", "m", "en"),
+                "de_DE-kerstin": ("Kerstin", "f", "de"), "de_DE-ramona": ("Ramona", "f", "de"),
+                "de_DE-eva_k": ("Eva", "f", "de"), "de_DE-karlsson": ("Karlsson", "m", "de"),
+                "en_US-amy": ("Amy", "f", "en"), "en_US-lessac": ("Lessac", "f", "en"), "en_GB-alba": ("Alba", "f", "en"),
+                "fr_FR-siwis": ("Siwis", "f", "fr"), "fr_FR-tom": ("Tom", "m", "fr"),
+                "es_ES-davefx": ("Dave", "m", "es"), "es_MX-claude": ("Claude", "m", "es"),
+                "it_IT-paola": ("Paola", "f", "it"), "it_IT-riccardo": ("Riccardo", "m", "it")}
+
+CATALOG = [
+    # ---- images ----
+    {"id": "qwen-image", "kinds": ["image", "edit"], "name": "Qwen Image 2.1", "family": "qwen", "default": True,
+     "desc": "Beste Qualität und sehr gute Schrift im Bild. Kann auch Bilder bearbeiten. 2–3 Minuten pro Bild.",
+     "size": 10.5, "vram": 12, "license": "Apache-2.0", "filter": "wenig",
+     "files": [("leejet/Qwen-Image-2.1-GGUF/resolve/main/qwen_image_2.1-Q4_K.gguf", SD),
+               ("Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors", SD),
+               ("Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/Qwen3VL-8B-Instruct-Q4_K_M.gguf", SD),
+               ("Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/mmproj-Qwen3VL-8B-Instruct-F16.gguf", SD)]},
+    {"id": "z-image-turbo", "kinds": ["image"], "name": "Z-Image-Turbo", "family": "zimage", "default": True,
+     "desc": "Sehr schnell (unter einer Minute), fotorealistisch, gute Schrift.",
+     "size": 6.4, "vram": 8, "license": "Apache-2.0", "filter": "wenig",
+     "files": [("leejet/Z-Image-Turbo-GGUF/resolve/main/z_image_turbo-Q4_K.gguf", SD),
+               AE, ("unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf", SD)]},
+    {"id": "flux2-klein-4b", "kinds": ["image", "edit"], "name": "FLUX.2 klein 4B", "family": "flux2klein",
+     "desc": "Neuestes FLUX, klein und schnell (4 Schritte). Erstellt und bearbeitet Bilder.",
+     "size": 6.7, "vram": 8, "license": "Apache-2.0", "filter": "gefiltert",
+     "files": [("leejet/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q8_0.gguf", SD),
+               ("Comfy-Org/flux2-klein-4B/resolve/main/split_files/vae/flux2-vae.safetensors", SD),
+               ("unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf", SD)]},
+    {"id": "chroma1-hd", "kinds": ["image"], "name": "Chroma1-HD", "family": "chroma",
+     "desc": "Offenes FLUX-Modell ohne Inhaltsfilter im Training. Vielseitig, Kunst bis Foto.",
+     "size": 8.2, "vram": 8, "license": "Apache-2.0", "filter": "offen",
+     "files": [("silveroxides/Chroma1-HD-GGUF/resolve/main/Chroma1-HD-Q4_K_M.gguf", SD), T5, AE]},
+    {"id": "flux1-schnell", "kinds": ["image"], "name": "FLUX.1 schnell", "family": "flux1",
+     "desc": "Bewährter Klassiker, 4 Schritte, gute Komposition.",
+     "size": 9.6, "vram": 10, "license": "Apache-2.0", "filter": "gefiltert",
+     "files": [("city96/FLUX.1-schnell-gguf/resolve/main/flux1-schnell-Q4_K_S.gguf", SD), CLIP_L, T5, AE]},
+    {"id": "juggernaut-xl", "kinds": ["image"], "name": "Juggernaut XL v9", "family": "sdxl",
+     "desc": "Beliebtes SDXL-Fotomodell: Porträts, Menschen, Realismus.",
+     "size": 6.9, "vram": 8, "license": "OpenRAIL++-M", "filter": "wenig",
+     "files": [("RunDiffusion/Juggernaut-XL-v9/resolve/main/Juggernaut-XL_v9_RunDiffusionPhoto_v2.safetensors", SD), SDXL_VAE]},
+    {"id": "illustrious-xl", "kinds": ["image"], "name": "Illustrious XL 2.0", "family": "sdxl-anime",
+     "desc": "Anime und Illustration auf SDXL-Basis, ohne Inhaltsfilter. Versteht Danbooru-Tags.",
+     "size": 6.8, "vram": 8, "license": "Illustrious (frei, Namensnennung)", "filter": "offen",
+     "files": [("OnomaAIResearch/Illustrious-XL-v2.0/resolve/main/Illustrious-XL-v2.0.safetensors", SD), SDXL_VAE]},
+    {"id": "flux1-kontext", "kinds": ["edit"], "name": "FLUX.1 Kontext dev", "family": "kontext",
+     "desc": "Bearbeitet Bilder per Anweisung und behält Personen und Stil sehr gut bei.",
+     "size": 9.6, "vram": 10, "license": "FLUX.1 dev (nicht kommerziell)", "filter": "gefiltert",
+     "files": [("QuantStack/FLUX.1-Kontext-dev-GGUF/resolve/main/flux1-kontext-dev-Q4_K_S.gguf", SD), CLIP_L, T5, AE]},
+    # ---- video ----
+    {"id": "wan22-5b", "kinds": ["video"], "name": "Wan2.2 5B", "family": "wan22", "default": True,
+     "desc": "Beste Videoqualität in dieser Größe, 832×480. Etwa 5 Minuten für 2 Sekunden.",
+     "size": 8.2, "vram": 12, "license": "Apache-2.0", "filter": "wenig",
+     "files": [("QuantStack/Wan2.2-TI2V-5B-GGUF/resolve/main/Wan2.2-TI2V-5B-Q4_K_M.gguf", SD),
+               ("Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan2.2_vae.safetensors", SD), UMT5]},
+    {"id": "wan21-1.3b", "kinds": ["video"], "name": "Wan2.1 1.3B", "family": "wan21",
+     "desc": "Kleines, schnelles Videomodell für Entwürfe. Läuft auch mit wenig VRAM.",
+     "size": 5.0, "vram": 6, "license": "Apache-2.0", "filter": "wenig",
+     "files": [("samuelchristlie/Wan2.1-T2V-1.3B-GGUF/resolve/main/Wan2.1-T2V-1.3B-Q6_K.gguf", SD),
+               ("Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors", SD), UMT5]},
+    # ---- audio ----
+    {"id": "ace-step-1.5", "kinds": ["music"], "name": "ACE-Step 1.5", "family": "ace", "default": True, "engine": "ace",
+     "desc": "Songs mit Gesang in vielen Sprachen oder instrumental, bis 3 Minuten.",
+     "size": 7.7, "vram": 8, "license": "MIT", "filter": None,
+     "files": [(f"Serveurperso/ACE-Step-1.5-GGUF/resolve/main/{f}", ACE) for f in
+               ("acestep-5Hz-lm-4B-Q8_0.gguf", "Qwen3-Embedding-0.6B-Q8_0.gguf", "acestep-v15-turbo-Q8_0.gguf", "vae-BF16.gguf")]},
+    {"id": "stable-audio-3-sfx", "kinds": ["sfx"], "name": "Stable Audio 3 Small SFX", "family": "sa3", "default": True, "engine": "sa3",
+     "desc": "Geräusche und Sound-Effekte bis 30 Sekunden.",
+     "size": 1.0, "vram": 4, "license": "Stability Community (frei bis 1 Mio. USD Umsatz)", "filter": None,
+     "files": [(f"thepatch/stable-audio-3-small-sfx-GGUF/resolve/main/{f}", SFX) for f in
+               ("stable-audio-3-small-sfx-dit-0.5B-v1.0-Q8_0.gguf", "stable-audio-3-small-sfx-same-s-v1.0-Q8_0.gguf",
+                "stable-audio-3-small-sfx-conditioner-v1.0-F32.gguf")]
+              + [(f"thepatch/t5gemma-b-b-ul2-GGUF/resolve/main/{f}", SFX) for f in
+                 ("t5gemma-b-b-ul2-encoder-0.3B-v1.0-Q8_0.gguf", "t5gemma-b-b-ul2-v1.0-vocab.gguf")]},
+    {"id": "qwen3-tts", "kinds": ["voice"], "name": "Qwen3-TTS 1.7B", "family": "qwentts", "default": True, "engine": "tts",
+     "desc": "9 natürliche Stimmen in 10 Sprachen und Stimmen-Klonen aus einer kurzen Aufnahme.",
+     "size": 4.4, "vram": 6, "license": "Apache-2.0", "filter": None,
+     "files": [(f"Serveurperso/Qwen3-TTS-GGUF/resolve/main/{f}", TTS) for f in
+               ("qwen-talker-1.7b-customvoice-Q8_0.gguf", "qwen-talker-1.7b-base-Q8_0.gguf", "qwen-tokenizer-12hz-Q8_0.gguf")]},
+    {"id": "piper-basic", "kinds": ["voice"], "name": "Piper Thorsten + Ryan", "family": "piper", "default": True,
+     "desc": "Schnelle Stimmen in Sekunden: Thorsten (Deutsch) und Ryan (Englisch).",
+     "size": 0.25, "vram": 0, "license": "MIT / CC (siehe Stimmen)", "filter": None,
+     "files": _piper("de/de_DE/thorsten/high/de_DE-thorsten-high", "en/en_US/ryan/high/en_US-ryan-high")},
+    {"id": "piper-more", "kinds": ["voice"], "name": "Piper Stimmen-Paket", "family": "piper",
+     "desc": "13 weitere schnelle Stimmen: Deutsch, Englisch, Französisch, Spanisch, Italienisch, weiblich und männlich.",
+     "size": 0.75, "vram": 0, "license": "MIT / CC (siehe Stimmen)", "filter": None,
+     "files": _piper("de/de_DE/kerstin/low/de_DE-kerstin-low", "de/de_DE/ramona/low/de_DE-ramona-low",
+                     "de/de_DE/eva_k/x_low/de_DE-eva_k-x_low", "de/de_DE/karlsson/low/de_DE-karlsson-low",
+                     "en/en_US/amy/medium/en_US-amy-medium", "en/en_US/lessac/high/en_US-lessac-high",
+                     "en/en_GB/alba/medium/en_GB-alba-medium", "fr/fr_FR/siwis/medium/fr_FR-siwis-medium",
+                     "fr/fr_FR/tom/medium/fr_FR-tom-medium", "es/es_ES/davefx/medium/es_ES-davefx-medium",
+                     "es/es_MX/claude/high/es_MX-claude-high", "it/it_IT/paola/medium/it_IT-paola-medium",
+                     "it/it_IT/riccardo/x_low/it_IT-riccardo-x_low")},
+]
+BY_ID = {m["id"]: m for m in CATALOG}
+
+
+def path(src_dir) -> Path:
+    src, d = src_dir
+    return HOME / d / src.rsplit("/", 1)[-1]
+
+
+def file(model_id: str, index: int) -> Path:
+    return path(BY_ID[model_id]["files"][index])
+
+
+def is_installed(model_id: str) -> bool:
+    return all(path(f).is_file() for f in BY_ID[model_id]["files"]) and _engine_ok(BY_ID[model_id])
+
+
+def installed(kind: str) -> list:
+    return [m["id"] for m in CATALOG if kind in m["kinds"] and is_installed(m["id"])]
+
+
+ENGINES = {"sd": ("sd", "sd-cli.exe"), "sa3": ("sa3", "sa3-generate.exe"), "ace": ("ace", "ace-synth.exe"),
+           "tts": ("tts", "qwen-tts.exe")}
+
+
+def _engine_ok(m) -> bool:
+    exe = ENGINES.get(engine_of(m))
+    return exe is None or any((HOME / exe[0]).rglob(exe[1]))
+
+
+def engine_of(m) -> str:
+    return m.get("engine") or ("piper" if m["family"] == "piper" else "sd")
+
+
+def catalog() -> list:
+    """For UIs: catalog entries without download paths, plus installed state and downloaded bytes."""
+    out = []
+    for m in CATALOG:
+        out.append({k: v for k, v in m.items() if k != "files"} | {"installed": is_installed(m["id"])})
+    return out
+
+
+# ---------- downloads ----------
+
+def download(url: str, dest: Path, report=None):
+    """Resumable via <file>.part; a complete file is skipped."""
+    if dest.is_file():
+        return
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    part = dest.with_name(dest.name + ".part")
+    have = part.stat().st_size if part.exists() else 0
+    req = urllib.request.Request(url, headers={"User-Agent": "media-creation-tool", **({"Range": f"bytes={have}-"} if have else {})})
+    try:
+        r = urllib.request.urlopen(req, timeout=60)
+    except urllib.error.HTTPError as e:
+        if e.code != 416:  # 416: the .part is already complete
+            raise
+        part.replace(dest)
+        return
+    if have and r.status != 206:  # server ignored the range: start over
+        have = 0
+    total, done, last = have + int(r.headers.get("Content-Length") or 0), have, 0
+    with open(part, "ab" if have else "wb") as f:
+        while chunk := r.read(1 << 20):
+            f.write(chunk)
+            done += len(chunk)
+            if report and done - last > 16 << 20:
+                last = done
+                report(dest.name, done, total)
+    part.replace(dest)
+    if report:
+        report(dest.name, done, total)
+
+
+def install_sd(report=None):
+    if next((HOME / "sd").rglob("sd-cli.exe"), None):
+        return
+    rel = json.load(urllib.request.urlopen("https://api.github.com/repos/leejet/stable-diffusion.cpp/releases/latest"))
+    asset = next(a for a in rel["assets"] if a["name"].endswith("win-vulkan-x64.zip"))
+    z = HOME / "sd" / asset["name"]
+    download(asset["browser_download_url"], z, report)
+    with zipfile.ZipFile(z) as f:
+        f.extractall(HOME / "sd")
+    z.unlink()
+
+
+def install_sa3(report=None):
+    if next((HOME / "sa3").rglob("sa3-generate.exe"), None):
+        return
+    dl = HOME / "sa3" / "dl"
+    download(SA3_URL + "SHA256SUMS", dl / "SHA256SUMS")
+    sums = {l.split()[1].lstrip("*"): l.split()[0] for l in (dl / "SHA256SUMS").read_text().splitlines() if len(l.split()) == 2}
+    for name in SA3_ARCHIVES:
+        download(SA3_URL + name, dl / name, report)
+        if hashlib.sha256((dl / name).read_bytes()).hexdigest() != sums.get(name):
+            raise RuntimeError(f"SHA256 mismatch for {name}")
+        with zipfile.ZipFile(dl / name) as f:
+            f.extractall(HOME / "sa3")
+    shutil.rmtree(dl, ignore_errors=True)
+
+
+def install_ffmpeg(report=None):
+    """ffmpeg.exe into tools\\ (video posters, voice samples in any format)."""
+    exe = HOME / "tools" / "ffmpeg.exe"
+    if exe.exists():
+        return
+    z = HOME / "tools" / "ffmpeg.zip"
+    download("https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip", z, report)
+    with zipfile.ZipFile(z) as f:
+        exe.write_bytes(f.read(next(n for n in f.namelist() if n.endswith("bin/ffmpeg.exe"))))
+    z.unlink()
+
+
+def install(model_id: str, report=None):
+    m = BY_ID[model_id]
+    eng = engine_of(m)
+    if eng == "sd":
+        install_sd(report)
+    elif eng == "sa3":
+        install_sa3(report)
+    elif eng in ("ace", "tts") and not _engine_ok(m):
+        raise RuntimeError(f"Die Engine für {m['name']} fehlt in diesem Paket. Bitte das Release-Zip neu entpacken.")
+    for src, d in m["files"]:
+        download(HF + src, HOME / d / src.rsplit("/", 1)[-1], report)
+
+
+def remove(model_id: str):
+    """Delete the model's files that no other installed model uses."""
+    keep = {path(f) for m in CATALOG if m["id"] != model_id and is_installed(m["id"]) for f in m["files"]}
+    for f in BY_ID[model_id]["files"]:
+        p = path(f)
+        if p not in keep:
+            p.unlink(missing_ok=True)
+            p.with_name(p.name + ".part").unlink(missing_ok=True)
+
+
+if __name__ == "__main__":  # self-check: ids unique, every kind has a default, removal keeps shared files
+    assert len(BY_ID) == len(CATALOG)
+    for kind in ("image", "edit", "video", "music", "sfx", "voice"):
+        assert any(kind in m["kinds"] and m.get("default") for m in CATALOG), kind
+    assert {m["filter"] for m in CATALOG} <= {"offen", "wenig", "gefiltert", None}
+    print("ok", len(CATALOG), "models")

@@ -1,7 +1,13 @@
 """The six generators with their argument schemas; shared by the MCP server, the desktop app and the CLI."""
 import core
+import models
 
 S, I, N = {"type": "string"}, {"type": "integer"}, {"type": "number"}
+
+
+def _models(kind):
+    ids = [m["id"] for m in models.CATALOG if kind in m["kinds"]]
+    return {"type": "string", "enum": ids, "description": "optional, default = best installed model"}
 
 
 def _schema(props, req):
@@ -11,21 +17,22 @@ def _schema(props, req):
 TOOLS = {
     "generate_image": (
         lambda a: core.image(a["prompt"], a.get("quality", "best"), int(a.get("width", 1024)),
-                             int(a.get("height", 1024)), int(a.get("seed", -1))),
+                             int(a.get("height", 1024)), int(a.get("seed", -1)), a.get("model", "")),
         "Generate an image locally from a text prompt (English works best). quality 'best' = Qwen Image 2.1 "
-        "(~2-3 min, great text rendering), 'fast' = Z-Image-Turbo (seconds). Returns the image.",
+        "(~2-3 min, great text rendering), 'fast' = Z-Image-Turbo (seconds). model picks another installed model "
+        "(e.g. flux2-klein-4b, chroma1-hd, juggernaut-xl for photos, illustrious-xl for anime). Returns the image.",
         _schema({"prompt": S, "quality": {"type": "string", "enum": ["best", "fast"]}, "width": I, "height": I,
-                 "seed": I}, ["prompt"])),
+                 "seed": I, "model": _models("image")}, ["prompt"])),
     "edit_image": (
-        lambda a: core.edit(a["image_path"], a["instruction"], int(a.get("seed", -1))),
+        lambda a: core.edit(a["image_path"], a["instruction"], int(a.get("seed", -1)), a.get("model", "")),
         "Edit an existing local image with a text instruction (Qwen Image 2.1). Returns the edited image.",
         _schema({"image_path": {"type": "string", "description": "absolute path of the source image"},
-                 "instruction": S, "seed": I}, ["image_path", "instruction"])),
+                 "instruction": S, "seed": I, "model": _models("edit")}, ["image_path", "instruction"])),
     "generate_video": (
         lambda a: core.video(a["prompt"], float(a.get("seconds", 2)), int(a.get("width", 832)),
-                             int(a.get("height", 480)), int(a.get("seed", -1))),
+                             int(a.get("height", 480)), int(a.get("seed", -1)), a.get("model", "")),
         "Generate a short video locally from a text prompt (Wan2.2 5B, 1-5 s). Takes several minutes.",
-        _schema({"prompt": S, "seconds": N, "width": I, "height": I, "seed": I}, ["prompt"])),
+        _schema({"prompt": S, "seconds": N, "width": I, "height": I, "seed": I, "model": _models("video")}, ["prompt"])),
     "generate_speech": (
         lambda a: core.speech(a["text"], a.get("lang", "de"), a.get("voice", "ryan"), a.get("ref_audio", ""),
                               a.get("ref_text", "")),

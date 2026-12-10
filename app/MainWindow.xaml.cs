@@ -58,9 +58,9 @@ public sealed partial class MainWindow : Window
     static readonly Dictionary<string, Mode> Modes = new()
     {
         ["image"] = new("generate_image", "Bild erstellen", "Beschreibe, was zu sehen sein soll. Englisch klappt am besten, Text im Bild in Anführungszeichen.",
-            "image", "Beste Qualität dauert etwa 2–3 Minuten, Schnell unter einer Minute.",
+            "image", "Je nach Modell wenige Sekunden bis 3 Minuten.",
             [new("prompt", "Beschreibung", "area", "", Placeholder: "z. B. a cozy cabin in a snowy forest at dusk"),
-             new("quality", "Modell", "choice", "best", Options: [("best", "Beste Qualität (Qwen Image 2.1)"), ("fast", "Schnell (Z-Image-Turbo)")]),
+             new("model", "Modell", "model", "image"),
              new("width", "Breite", "number", 1024, 256, 2048, Advanced: true),
              new("height", "Höhe", "number", 1024, 256, 2048, Advanced: true),
              new("seed", "Seed (-1 = zufällig)", "number", -1, -1, int.MaxValue, Advanced: true)],
@@ -68,15 +68,17 @@ public sealed partial class MainWindow : Window
              "studio photo of a vintage film camera on an oak table, soft window light",
              "colorful festival poster with the text \"SOMMERFEST\" in bold letters"]),
         ["edit"] = new("edit_image", "Bild bearbeiten", "Wähle ein Bild und beschreibe die Änderung. Eigene Bilder kannst du importieren oder hierher ziehen.",
-            "image", "Dauert etwa 2–3 Minuten.",
+            "edit", "Dauert je nach Modell 1–3 Minuten.",
             [new("image_path", "Bild", "image", ""),
              new("instruction", "Was soll sich ändern?", "area", "", Placeholder: "z. B. make it winter with snow"),
+             new("model", "Modell", "model", "edit"),
              new("seed", "Seed (-1 = zufällig)", "number", -1, -1, int.MaxValue, Advanced: true)],
             ["make it a snowy winter scene", "replace the background with a sunny beach", "turn it into a watercolor painting"]),
         ["video"] = new("generate_video", "Video erstellen", "Beschreibe Szene, Bewegung und Kamera. Kurze Clips gelingen am besten.",
             "video", "2 Sekunden dauern etwa 5 Minuten.",
             [new("prompt", "Beschreibung", "area", "", Placeholder: "z. B. a red fox trotting through fresh snow, slow tracking shot"),
              new("seconds", "Länge (Sekunden)", "slider", 2.0, 1, 5),
+             new("model", "Modell", "model", "video"),
              new("width", "Breite", "number", 832, 256, 1280, Advanced: true),
              new("height", "Höhe", "number", 480, 256, 1280, Advanced: true),
              new("seed", "Seed (-1 = zufällig)", "number", -1, -1, int.MaxValue, Advanced: true)],
@@ -98,7 +100,7 @@ public sealed partial class MainWindow : Window
              new("seconds", "Länge (Sekunden)", "slider", 6.0, 1, 30)],
             ["thunder rolling in the distance with light rain", "heavy wooden door creaking open slowly", "sci-fi laser gun firing three times"]),
         ["voice"] = new("generate_speech", "Stimme", "Lass Text in 10 Sprachen vorlesen oder klone eine Stimme aus einer kurzen Aufnahme.",
-            "speech", "Dauert etwa 20–60 Sekunden, Thorsten nur wenige.", [], []),
+            "voice", "Dauert etwa 20–60 Sekunden, schnelle Stimmen nur wenige.", [], []),
     };
 
     readonly string home, python, cli, settingsFile;
@@ -167,11 +169,11 @@ public sealed partial class MainWindow : Window
             OutPathText.Text = outDir;
             ReloadVoices();
             var st = status.GetProperty("status");
-            var names = new Dictionary<string, string> { ["image"] = "Bild (Qwen Image 2.1)", ["image_fast"] = "Bild schnell (Z-Image-Turbo)",
-                ["video"] = "Video (Wan2.2)", ["music"] = "Musik (ACE-Step 1.5)", ["sfx"] = "Sound-Effekte (Stable Audio 3)",
-                ["voices"] = "Stimmen und Klonen (Qwen3-TTS)", ["speech"] = "Schnelle Stimme (Piper)" };
+            var names = new Dictionary<string, string> { ["image"] = "Bilder", ["edit"] = "Bild bearbeiten",
+                ["video"] = "Video", ["music"] = "Musik", ["sfx"] = "Sound-Effekte",
+                ["voices"] = "Stimmen und Klonen (Qwen3-TTS)", ["speech"] = "Schnelle Stimmen (Piper)" };
             ModelStatus.Text = string.Join("\n", names.Select(n =>
-                $"{(st.TryGetProperty(n.Key, out var v) && v.GetBoolean() ? "✓" : "✗ nicht installiert –")} {n.Value}"));
+                $"{(st.TryGetProperty(n.Key, out var v) && v.GetBoolean() ? "✓" : "✗ kein Modell –")} {n.Value}")) + "\nWeitere Modelle installierst du unter Modelle.";
             ShowMode(mode);
         }
         catch (Exception e) { ShowInfo(InfoBarSeverity.Error, "Backend nicht gefunden", e.Message); }
@@ -212,8 +214,11 @@ public sealed partial class MainWindow : Window
 
     void Nav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
+        var tag = (args.SelectedItem as NavigationViewItem)?.Tag as string;
         SettingsPage.Visibility = args.IsSettingsSelected ? Visibility.Visible : Visibility.Collapsed;
-        if (!args.IsSettingsSelected && args.SelectedItem is NavigationViewItem { Tag: string tag }) ShowMode(tag);
+        ModelsPage.Visibility = tag == "models" ? Visibility.Visible : Visibility.Collapsed;
+        if (tag == "models") RenderModels();
+        else if (!args.IsSettingsSelected && tag != null) ShowMode(tag);
     }
 
     void ShowMode(string m)
@@ -228,9 +233,9 @@ public sealed partial class MainWindow : Window
         if (m != "voice") BuildForm(md);
         UpdateGoButton();
         if (status.ValueKind == JsonValueKind.Object && !Installed(md.Need))
-            ShowInfo(InfoBarSeverity.Warning, "Nicht installiert", "Die Modelle für diesen Bereich fehlen. Starte install.bat erneut, um sie zu laden.");
+            ShowInfo(InfoBarSeverity.Warning, "Noch kein Modell installiert", "Installiere unter Modelle eins für diesen Bereich.", toModels: true);
         else if (m == "voice" && status.ValueKind == JsonValueKind.Object && !Installed("voices"))
-            ShowInfo(InfoBarSeverity.Warning, "Nur Thorsten verfügbar", "Die Stimmen-Engine (Qwen3-TTS) fehlt, damit auch das Klonen. Starte install.bat erneut.");
+            ShowInfo(InfoBarSeverity.Informational, "Nur schnelle Stimmen", "Für 10 Sprachen, 9 Stimmen und das Klonen installiere Qwen3-TTS unter Modelle.", toModels: true);
     }
 
     void BuildForm(Mode md)
@@ -244,6 +249,7 @@ public sealed partial class MainWindow : Window
             {
                 "area" => new TextBox { Header = f.Label, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = f.Key == "lyrics" ? 96 : 132, MaxHeight = 300, PlaceholderText = f.Placeholder },
                 "choice" => MakeCombo(f),
+                "model" => MakeModelCombo(f),
                 "number" => new NumberBox { Header = f.Label, Value = Convert.ToDouble(f.Default), Minimum = f.Min, Maximum = f.Max, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact, SmallChange = f.Key == "seed" ? 1 : 32 },
                 "slider" => new Slider { Header = f.Label, Value = Convert.ToDouble(f.Default), Minimum = f.Min, Maximum = f.Max, StepFrequency = f.Max <= 5 ? 0.5 : 1, TickFrequency = f.Max <= 5 ? 1 : f.Max / 6, TickPlacement = Microsoft.UI.Xaml.Controls.Primitives.TickPlacement.Outside },
                 "image" => MakeImagePicker(f),
@@ -312,7 +318,7 @@ public sealed partial class MainWindow : Window
             a[k] = el switch
             {
                 TextBox t => t.Text.Trim(),
-                ComboBox c => (string)((ComboBoxItem)c.SelectedItem).Tag,
+                ComboBox c => (c.SelectedItem as ComboBoxItem)?.Tag as string ?? "",
                 NumberBox n => double.IsNaN(n.Value) ? -1 : (int)n.Value,
                 Slider s => s.Value,
                 StackPanel p => (string)p.Tag,
@@ -347,7 +353,9 @@ public sealed partial class MainWindow : Window
         var female = new SolidColorBrush(ColorHelper.FromArgb(255, 0xC0, 0x4A, 0x7A));
         var male = new SolidColorBrush(ColorHelper.FromArgb(255, 0x2F, 0x6B, 0xB0));
         var own = new SolidColorBrush(ColorHelper.FromArgb(255, 0xC2, 0x57, 0x0C));
-        foreach (var v in status.GetProperty("voices").EnumerateArray().OrderBy(v => v.GetProperty("gender").GetString() switch { "f" => 0, "m" => 1, _ => 2 }))
+        var lang = (LangBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "de";
+        foreach (var v in status.GetProperty("voices").EnumerateArray()
+                     .Where(v => !v.TryGetProperty("langs", out var ls) || ls.EnumerateArray().Any(l => l.GetString() == lang)).OrderBy(v => v.GetProperty("gender").GetString() switch { "f" => 0, "m" => 1, _ => 2 }))
         {
             var g = v.GetProperty("gender").GetString();
             voiceItems.Add(new VoiceItem
@@ -741,11 +749,214 @@ public sealed partial class MainWindow : Window
         if (Strip.SelectedItem is StripItem item && item.Path != current?.Path) await ShowFileAsync(item.Path);
     }
 
-    void ShowInfo(InfoBarSeverity sev, string title, string message)
+    void ShowInfo(InfoBarSeverity sev, string title, string message, bool toModels = false)
     {
         Info.Severity = sev;
         Info.Title = title;
         Info.Message = message;
+        Info.ActionButton = toModels ? MakeLinkButton("Zu den Modellen", OpenModels) : null;
         Info.IsOpen = true;
+    }
+
+    static Button MakeLinkButton(string text, Action onClick)
+    {
+        var b = new Button { Content = text };
+        b.Click += (_, _) => onClick();
+        return b;
+    }
+
+    void OpenModels() => Nav.SelectedItem = Nav.FooterMenuItems.OfType<NavigationViewItem>().First(i => (string)i.Tag == "models");
+
+    // ---------------- models ----------------
+
+    static readonly Dictionary<string, string> KindNames = new()
+    { ["image"] = "Bild", ["edit"] = "Bearbeiten", ["video"] = "Video", ["music"] = "Musik", ["sfx"] = "Sound-Effekte", ["voice"] = "Stimmen" };
+    static readonly Dictionary<string, (string Text, string Brush)> FilterBadges = new()
+    {
+        ["offen"] = ("Ohne Inhaltsfilter", "SystemFillColorCautionBackgroundBrush"),
+        ["wenig"] = ("Wenig gefiltert", "SystemFillColorNeutralBackgroundBrush"),
+        ["gefiltert"] = ("Gefiltert", "SystemFillColorSuccessBackgroundBrush"),
+    };
+    string? installing;  // model id being downloaded; one at a time
+    Process? installJob;
+
+    IEnumerable<JsonElement> Catalog() =>
+        status.ValueKind == JsonValueKind.Object && status.TryGetProperty("models", out var m) ? m.EnumerateArray() : [];
+
+    static string[] KindsOf(JsonElement m) => m.GetProperty("kinds").EnumerateArray().Select(k => k.GetString()!).ToArray();
+
+    /// <summary>Model picker for a generator form: installed models of the field's kind; remembers the last choice.</summary>
+    ComboBox MakeModelCombo(Field f)
+    {
+        var kind = (string)f.Default;
+        var c = new ComboBox { Header = f.Label, HorizontalAlignment = HorizontalAlignment.Stretch };
+        foreach (var m in Catalog().Where(m => KindsOf(m).Contains(kind) && m.GetProperty("installed").GetBoolean()))
+            c.Items.Add(new ComboBoxItem { Content = $"{m.GetProperty("name").GetString()} · {FilterText(m)}", Tag = m.GetProperty("id").GetString() });
+        if (c.Items.Count == 0) { c.Items.Add(new ComboBoxItem { Content = "Kein Modell installiert", Tag = "" }); c.IsEnabled = false; }
+        var last = settings.GetValueOrDefault("model_" + kind, "");
+        c.SelectedItem = c.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == last) ?? c.Items[0];
+        c.SelectionChanged += (_, _) => { if (c.SelectedItem is ComboBoxItem { Tag: string id } && id.Length > 0) SaveSetting("model_" + kind, id); };
+        return c;
+    }
+
+    static string FilterText(JsonElement m) =>
+        m.GetProperty("filter").ValueKind == JsonValueKind.String ? FilterBadges[m.GetProperty("filter").GetString()!].Text : "Audio";
+
+    void ModelFilter_Changed(object sender, object e) => RenderModels();
+
+    void RenderModels()
+    {
+        if (ModelList == null) return;  // filters fire during InitializeComponent
+        ModelList.Children.Clear();
+        if (status.ValueKind == JsonValueKind.Object && status.TryGetProperty("free_gb", out var free))
+            ModelsHint.Text = $"Installiere weitere Modelle mit einem Klick. Alles läuft lokal. Frei auf dem Laufwerk: {free.GetDouble():0} GB.";
+        var kind = (KindFilter.SelectedItem as SelectorBarItem)?.Tag as string ?? "";
+        var censor = (CensorFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+        var maxSize = double.Parse((SizeFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "99");
+        var shown = Catalog().Where(m =>
+        {
+            var kinds = KindsOf(m);
+            var filter = m.GetProperty("filter").ValueKind == JsonValueKind.String ? m.GetProperty("filter").GetString() : null;
+            return (kind == "" || kinds.Contains(kind) || (kind == "audio" && kinds.Any(k => k is "music" or "sfx")))
+                && (censor == "" || filter == censor)
+                && m.GetProperty("size").GetDouble() <= maxSize
+                && (InstalledFilter.IsOn != true || m.GetProperty("installed").GetBoolean());
+        }).ToList();
+        foreach (var m in shown) ModelList.Children.Add(ModelCard(m));
+        if (shown.Count == 0)
+            ModelList.Children.Add(new TextBlock { Text = "Kein Modell passt zu diesen Filtern.", Margin = new Thickness(0, 24, 0, 0),
+                Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
+    }
+
+    FrameworkElement ModelCard(JsonElement m)
+    {
+        var res = Application.Current.Resources;
+        var id = m.GetProperty("id").GetString()!;
+        var name = m.GetProperty("name").GetString()!;
+        var installed = m.GetProperty("installed").GetBoolean();
+        var card = new Grid
+        {
+            Padding = new Thickness(16, 14, 16, 14), ColumnSpacing = 16, RowSpacing = 6, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1),
+            Background = (Brush)res["CardBackgroundFillColorDefaultBrush"], BorderBrush = (Brush)res["CardStrokeColorDefaultBrush"],
+        };
+        card.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        card.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        head.Children.Add(new TextBlock { Text = name, Style = (Style)res["BodyStrongTextBlockStyle"], VerticalAlignment = VerticalAlignment.Center });
+        if (m.TryGetProperty("default", out var d) && d.GetBoolean()) head.Children.Add(MakeTag("Empfohlen", "AccentFillColorDefaultBrush", "TextOnAccentFillColorPrimaryBrush"));
+        if (m.GetProperty("filter").ValueKind == JsonValueKind.String)
+        {
+            var (text, brush) = FilterBadges[m.GetProperty("filter").GetString()!];
+            head.Children.Add(MakeTag(text, brush, "TextFillColorPrimaryBrush"));
+        }
+        if (installed) head.Children.Add(new FontIcon { Glyph = "", FontSize = 14, Foreground = (Brush)res["SystemFillColorSuccessBrush"] });
+        var vram = m.GetProperty("vram").GetDouble();
+        var facts = string.Join(" · ", KindsOf(m).Select(k => KindNames[k])) + $" · {m.GetProperty("size").GetDouble():0.#} GB"
+                    + (vram > 0 ? $" · ab {vram:0} GB Grafikspeicher" : " · läuft auf dem Prozessor") + $" · Lizenz {m.GetProperty("license").GetString()}";
+        var info = new StackPanel { Spacing = 4 };
+        info.Children.Add(head);
+        info.Children.Add(new TextBlock { Text = m.GetProperty("desc").GetString(), TextWrapping = TextWrapping.Wrap });
+        info.Children.Add(new TextBlock { Text = facts, TextWrapping = TextWrapping.Wrap, Style = (Style)res["CaptionTextBlockStyle"], Foreground = (Brush)res["TextFillColorSecondaryBrush"] });
+        card.Children.Add(info);
+
+        var actions = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center, MinWidth = 150 };
+        Grid.SetColumn(actions, 1);
+        if (installing == id)
+        {
+            var bar = new ProgressBar { IsIndeterminate = true, Tag = "progress:" + id };
+            var label = new TextBlock { Text = "Wird geladen …", Style = (Style)res["CaptionTextBlockStyle"], Tag = "label:" + id };
+            actions.Children.Add(label);
+            actions.Children.Add(bar);
+            actions.Children.Add(MakeLinkButton("Abbrechen", () => { try { installJob?.Kill(entireProcessTree: true); } catch { } }));
+        }
+        else if (installed)
+            actions.Children.Add(MakeLinkButton("Entfernen", () => _ = RemoveModelAsync(id, name)));
+        else
+        {
+            var b = new Button { Content = "Installieren", Style = (Style)res["AccentButtonStyle"], IsEnabled = installing == null, HorizontalAlignment = HorizontalAlignment.Stretch };
+            b.Click += (_, _) => _ = InstallModelAsync(id, name);
+            actions.Children.Add(b);
+        }
+        card.Children.Add(actions);
+        return card;
+    }
+
+    static Border MakeTag(string text, string background, string foreground) => new()
+    {
+        Padding = new Thickness(6, 1, 6, 2), CornerRadius = new CornerRadius(4), VerticalAlignment = VerticalAlignment.Center,
+        Background = (Brush)Application.Current.Resources[background],
+        Child = new TextBlock { Text = text, Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], Foreground = (Brush)Application.Current.Resources[foreground] },
+    };
+
+    async Task InstallModelAsync(string id, string name)
+    {
+        installing = id;
+        RenderModels();
+        ModelsInfo.IsOpen = false;
+        try
+        {
+            var psi = new ProcessStartInfo(python) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true,
+                RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8, WorkingDirectory = home };
+            foreach (var a in new[] { cli, "install", id }) psi.ArgumentList.Add(a);
+            psi.Environment["PYTHONIOENCODING"] = "utf-8";
+            installJob = Process.Start(psi)!;
+            _ = installJob.StandardError.ReadToEndAsync();
+            string? line, last = null;
+            while ((line = await installJob.StandardOutput.ReadLineAsync()) != null)
+            {
+                last = line;
+                using var doc = JsonDocument.Parse(line);
+                if (!doc.RootElement.TryGetProperty("file", out var file)) continue;
+                double done = doc.RootElement.GetProperty("done").GetDouble(), total = doc.RootElement.GetProperty("total").GetDouble();
+                foreach (var el in ModelList.Children.OfType<Grid>().SelectMany(g => g.Children.OfType<StackPanel>()).SelectMany(s => s.Children))
+                {
+                    if (el is ProgressBar { Tag: string t } bar && t == "progress:" + id && total > 0) { bar.IsIndeterminate = false; bar.Value = done * 100 / total; }
+                    if (el is TextBlock { Tag: string l } label && l == "label:" + id) label.Text = $"{file.GetString()}: {done / 1e9:0.0} / {total / 1e9:0.0} GB";
+                }
+            }
+            await installJob.WaitForExitAsync();
+            if (last == null) throw new OperationCanceledException();
+            using var res = JsonDocument.Parse(last);
+            if (res.RootElement.TryGetProperty("error", out var err)) throw new InvalidOperationException(err.GetString());
+            ShowModelsInfo(InfoBarSeverity.Success, $"{name} ist installiert", "Du findest es jetzt bei der Modellwahl.");
+        }
+        catch (OperationCanceledException) { ShowModelsInfo(InfoBarSeverity.Informational, "Abgebrochen", "Beim nächsten Klick auf Installieren geht der Download weiter."); }
+        catch (Exception ex) { ShowModelsInfo(InfoBarSeverity.Error, $"{name} konnte nicht installiert werden", ex.Message); }
+        finally { installing = null; installJob = null; await RefreshStatusAsync(); }
+    }
+
+    async Task RemoveModelAsync(string id, string name)
+    {
+        var ok = await new ContentDialog
+        {
+            XamlRoot = Content.XamlRoot, Title = $"{name} entfernen?", PrimaryButtonText = "Entfernen", CloseButtonText = "Behalten",
+            DefaultButton = ContentDialogButton.Close,
+            Content = "Die Modelldateien werden gelöscht. Dateien, die ein anderes installiertes Modell braucht, bleiben. Du kannst es jederzeit neu installieren.",
+        }.ShowAsync();
+        if (ok != ContentDialogResult.Primary) return;
+        try { await RunCliAsync(["remove", id], track: false); ShowModelsInfo(InfoBarSeverity.Success, $"{name} entfernt", ""); }
+        catch (Exception ex) { ShowModelsInfo(InfoBarSeverity.Error, "Entfernen fehlgeschlagen", ex.Message); }
+        await RefreshStatusAsync();
+    }
+
+    void ShowModelsInfo(InfoBarSeverity sev, string title, string message)
+    {
+        ModelsInfo.Severity = sev;
+        ModelsInfo.Title = title;
+        ModelsInfo.Message = message;
+        ModelsInfo.IsOpen = true;
+    }
+
+    async Task RefreshStatusAsync()
+    {
+        try { status = await RunCliAsync(["status"], track: false); } catch { /* keep the old status */ }
+        ReloadVoices();
+        RenderModels();
+    }
+
+    void LangBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (status.ValueKind == JsonValueKind.Object) ReloadVoices();
     }
 }

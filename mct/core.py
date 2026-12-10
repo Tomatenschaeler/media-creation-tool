@@ -6,6 +6,8 @@ Everything (engines, models, outputs) lives in the install folder, one level abo
 import glob, json, os, shutil, subprocess, time, wave
 from pathlib import Path
 
+import models
+
 HOME = Path(os.environ.get("MCT_HOME") or Path(__file__).resolve().parent.parent)
 OUT = HOME / "out"
 SD_MODELS = HOME / "models" / "sd"
@@ -19,18 +21,12 @@ def _find(folder: Path, name: str) -> Path:
     return hit
 
 
-def _need(*files) -> list:
-    missing = [f for f in files if not (SD_MODELS / f).is_file()]
-    if missing:
-        raise RuntimeError("Missing models (run install.bat again): " + ", ".join(missing))
-    return [SD_MODELS / f for f in files]
-
 
 def _run(cmd, timeout, stdin=None):
     exe = Path(cmd[0])
     env = dict(os.environ)
-    if os.environ.get("MCT_GPU"):  # index of the Vulkan GPU to use
-        env["GGML_VK_VISIBLE_DEVICES"] = os.environ["MCT_GPU"]
+    # one Vulkan GPU (MCT_GPU = index, default the first): a second GPU that fails to init aborts the whole run
+    env["GGML_VK_VISIBLE_DEVICES"] = os.environ.get("MCT_GPU") or "0"
     p = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, errors="replace", timeout=timeout,
                        cwd=exe.parent, env=env, creationflags=NO_WINDOW, input=stdin, encoding="utf-8")
     if p.returncode:
@@ -49,10 +45,20 @@ def _out(prefix: str, ext: str) -> Path:
 
 # ---------- images and video (stable-diffusion.cpp) ----------
 
-QWEN = ("qwen_image_2.1-Q4_K.gguf", "qwen_image_2.1_vae_bf16.safetensors",
-        "Qwen3VL-8B-Instruct-Q4_K_M.gguf", "mmproj-Qwen3VL-8B-Instruct-F16.gguf")
-FAST = ("z_image_turbo-Q4_K.gguf", "ae.safetensors", "Qwen3-4B-Instruct-2507-Q4_K_M.gguf")
-VIDEO = ("Wan2.2-TI2V-5B-Q4_K_M.gguf", "wan2.2_vae.safetensors", "umt5-xxl-encoder-Q4_K_M.gguf")
+# sd-cli recipe per model family: flags (ints = index into the model's file list), cfg, steps, size multiple
+RECIPES = {
+    "qwen": (["--diffusion-model", 0, "--vae", 1, "--llm", 2, "--llm_vision", 3, "--sampling-method", "euler"], 6.0, 20, 32),
+    "zimage": (["--diffusion-model", 0, "--vae", 1, "--llm", 2], 1.0, 8, 16),
+    "flux2klein": (["--diffusion-model", 0, "--vae", 1, "--llm", 2, "--sampling-method", "euler"], 1.0, 4, 16),
+    "chroma": (["--diffusion-model", 0, "--t5xxl", 1, "--vae", 2, "--model-args", "chroma_use_dit_mask=false",
+                "--sampling-method", "euler"], 4.0, 26, 16),
+    "flux1": (["--diffusion-model", 0, "--clip_l", 1, "--t5xxl", 2, "--vae", 3, "--sampling-method", "euler"], 1.0, 4, 16),
+    "kontext": (["--diffusion-model", 0, "--clip_l", 1, "--t5xxl", 2, "--vae", 3, "--sampling-method", "euler"], 1.0, 20, 16),
+    "sdxl": (["-m", 0, "--vae", 1], 6.0, 30, 8),
+    "sdxl-anime": (["-m", 0, "--vae", 1], 5.5, 28, 8),
+    "wan22": (["--diffusion-model", 0, "--vae", 1, "--t5xxl", 2], 6.0, 20, 16),
+    "wan21": (["--diffusion-model", 0, "--vae", 1, "--t5xxl", 2], 6.0, 20, 16),
+}
 # Wan's official negative prompt (Chinese, as trained): oversaturated, static, blurry, low quality, deformed ...
 WAN_NEGATIVE = ("色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，"
                 "丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，"
@@ -63,44 +69,67 @@ def _sd():
     return _find(HOME / "sd", "sd-cli.exe")
 
 
-def _qwen():
-    m = _need(*QWEN)
-    return [_sd(), "--diffusion-model", m[0], "--vae", m[1], "--llm", m[2], "--llm_vision", m[3],
-            "--sampling-method", "euler", "--offload-to-cpu"]
+KIND_DE = {"image": "Bilder", "edit": "Bildbearbeitung", "video": "Video"}
 
 
-def image(prompt: str, quality: str = "best", width: int = 1024, height: int = 1024, seed: int = -1) -> Path:
+def _pick(kind: str, model: str) -> str:
+    """Requested model if installed, else the installed default, else any installed model of that kind."""
+    have = models.installed(kind)
+    if model:
+        if kind not in models.BY_ID.get(model, {}).get("kinds", []):
+            raise ValueError(f"unknown {kind} model: {model}. Known: " + ", ".join(
+                m["id"] for m in models.CATALOG if kind in m["kinds"]))
+        if model not in have:
+            raise RuntimeError(f"{models.BY_ID[model]['name']} ist nicht installiert (App → Modelle).")
+        return model
+    pick = [m["id"] for m in models.CATALOG if kind in m["kinds"] and m.get("default") and m["id"] in have] + have
+    if not pick:
+        raise RuntimeError(f"Kein Modell für {KIND_DE[kind]} installiert (App → Modelle).")
+    return pick[0]
+
+
+def _sd_cmd(model: str):
+    """sd-cli base command for a catalog model, plus its cfg, steps and size multiple."""
+    flags, cfg, steps, mult = RECIPES[models.BY_ID[model]["family"]]
+    args = [models.file(model, f) if isinstance(f, int) else f for f in flags]
+    return [_sd(), *args, "--offload-to-cpu"], cfg, steps, mult
+
+
+def _size(v: int, mult: int) -> int:
+    return max(256, round(v / mult) * mult)
+
+
+def image(prompt: str, quality: str = "best", width: int = 1024, height: int = 1024, seed: int = -1,
+          model: str = "") -> Path:
+    model = _pick("image", model or ("z-image-turbo" if quality == "fast" and models.is_installed("z-image-turbo") else ""))
+    cmd, cfg, steps, mult = _sd_cmd(model)
     path = _out("image", "png")
-    if quality == "fast":
-        m = _need(*FAST)
-        w, h = max(256, round(width / 16) * 16), max(256, round(height / 16) * 16)
-        _run([_sd(), "--diffusion-model", m[0], "--vae", m[1], "--llm", m[2], "-p", prompt, "--cfg-scale", "1.0",
-              "--steps", "8", "-W", w, "-H", h, "-s", seed, "--offload-to-cpu", "-o", path], 1800)
-    else:
-        w, h = max(256, round(width / 32) * 32), max(256, round(height / 32) * 32)  # Qwen needs multiples of 32
-        _run([*_qwen(), "-p", prompt, "--cfg-scale", "6.0", "-W", w, "-H", h, "-s", seed, "-o", path], 3600)
+    _run([*cmd, "-p", prompt, "--cfg-scale", cfg, "--steps", steps, "-W", _size(width, mult), "-H", _size(height, mult),
+          "-s", seed, "-o", path], 3600)
     return path
 
 
-def edit(image_path: str, instruction: str, seed: int = -1) -> Path:
+def edit(image_path: str, instruction: str, seed: int = -1, model: str = "") -> Path:
     if not Path(image_path).is_file():
         raise RuntimeError("image not found: " + image_path)
+    model = _pick("edit", model)
+    cmd, cfg, steps, _ = _sd_cmd(model)
+    if models.BY_ID[model]["family"] == "qwen":
+        cfg = 1.5  # higher values oversharpen edits with the Q4 weights
     path = _out("edit", "png")
-    # cfg 1.5: higher values oversharpen edits with the Q4 weights
-    _run([*_qwen(), "-r", image_path, "-p", instruction, "--cfg-scale", "1.5", "-s", seed, "-o", path], 3600)
+    _run([*cmd, "-r", image_path, "-p", instruction, "--cfg-scale", cfg, "--steps", steps, "-s", seed, "-o", path], 3600)
     return path
 
 
-def video(prompt: str, seconds: float = 2.0, width: int = 832, height: int = 480, seed: int = -1) -> Path:
-    m = _need(*VIDEO)
-    w, h = max(256, round(width / 16) * 16), max(256, round(height / 16) * 16)
+def video(prompt: str, seconds: float = 2.0, width: int = 832, height: int = 480, seed: int = -1,
+          model: str = "") -> Path:
+    cmd, cfg, steps, mult = _sd_cmd(_pick("video", model))
     fps = 16
     frames = max(5, int(seconds * fps) // 4 * 4 + 1)  # Wan needs 4n+1 frames
     stem = _out("video", "mp4").with_suffix("")
-    _run([_sd(), "-M", "vid_gen", "--diffusion-model", m[0], "--vae", m[1], "--t5xxl", m[2], "-p", prompt,
-          "-n", WAN_NEGATIVE, "--steps", "20", "--cfg-scale", "6.0", "--sampling-method", "euler", "--flow-shift", "3.0",
-          "-W", w, "-H", h, "--video-frames", frames, "--fps", fps, "-s", seed,
-          "--vae-tiling", "--offload-to-cpu", "-o", f"{stem}.mp4"], 3 * 3600)
+    _run([cmd[0], "-M", "vid_gen", *cmd[1:], "-p", prompt, "-n", WAN_NEGATIVE, "--steps", steps, "--cfg-scale", cfg,
+          "--sampling-method", "euler", "--flow-shift", "3.0", "-W", _size(width, mult), "-H", _size(height, mult),
+          "--video-frames", frames, "--fps", fps, "-s", seed, "--vae-tiling", "-o", f"{stem}.mp4"], 3 * 3600)
     made = glob.glob(f"{stem}.*")
     if not made:
         raise RuntimeError("no video produced")
@@ -127,17 +156,24 @@ LANGS = {"de": "German", "en": "English", "fr": "French", "es": "Spanish", "it":
 # Qwen3-TTS CustomVoice speakers; every speaker can speak every language above.
 VOICES = {"serena": ("Serena", "f", "warm"), "vivian": ("Vivian", "f", "hell"), "ono_anna": ("Anna", "f", "freundlich"),
           "sohee": ("Sohee", "f", "sanft"), "ryan": ("Ryan", "m", "kräftig"), "aiden": ("Aiden", "m", "locker"),
-          "uncle_fu": ("Fu", "m", "tief"), "eric": ("Eric", "m", "lebhaft"), "dylan": ("Dylan", "m", "jugendlich"),
-          "thorsten": ("Thorsten", "m", "schnell, de/en")}  # thorsten = Piper: seconds instead of a minute
+          "uncle_fu": ("Fu", "m", "tief"), "eric": ("Eric", "m", "lebhaft"), "dylan": ("Dylan", "m", "jugendlich")}
 QTTS = ("qwen-talker-1.7b-customvoice-Q8_0.gguf", "qwen-talker-1.7b-base-Q8_0.gguf", "qwen-tokenizer-12hz-Q8_0.gguf")
 _piper = {}
 
 
+def _piper_file(prefix: str):
+    return next(TTS_MODELS.glob(f"{prefix}-*.onnx"), None)
+
+
 def voices() -> list:
-    """Built-in voices plus the user's cloned voices, for UIs."""
-    out = [{"id": k, "name": n, "gender": g, "style": s} for k, (n, g, s) in VOICES.items()]
-    if VOICE_DIR.is_dir():
-        out += [{"id": "my:" + f.stem, "name": f.stem, "gender": "", "style": "eigene Stimme"}
+    """Installed voices for UIs: Qwen (all languages), Piper (one language, fast) and the user's cloned voices."""
+    out = []
+    if models.is_installed("qwen3-tts"):
+        out += [{"id": k, "name": n, "gender": g, "style": s, "langs": list(LANGS)} for k, (n, g, s) in VOICES.items()]
+    out += [{"id": "piper:" + p, "name": n, "gender": g, "style": "schnell", "langs": [lang]}
+            for p, (n, g, lang) in models.PIPER_VOICES.items() if _piper_file(p)]
+    if VOICE_DIR.is_dir() and models.is_installed("qwen3-tts"):
+        out += [{"id": "my:" + f.stem, "name": f.stem, "gender": "", "style": "eigene Stimme", "langs": list(LANGS)}
                 for f in sorted(VOICE_DIR.glob("*.wav"))]
     return out
 
@@ -168,8 +204,10 @@ def speech(text: str, lang: str = "de", voice: str = "ryan", ref_audio: str = ""
     """voice = built-in id, 'my:<name>' (saved clone) or ignored when ref_audio is given (one-off clone)."""
     if lang not in LANGS:
         raise ValueError("lang must be one of " + ", ".join(LANGS))
-    if voice == "thorsten" and not ref_audio:
-        return _piper_speech(text, lang)
+    if voice == "thorsten" and not ref_audio:  # legacy id: fast German/English voice
+        voice = "piper:" + {"de": "de_DE-thorsten", "en": "en_US-ryan"}.get(lang, "?")
+    if voice.startswith("piper:") and not ref_audio:
+        return _piper_speech(text, voice[6:])
     path = _out("speech", "wav")
     tts = _find(HOME / "tts", "qwen-tts.exe")
     talker_cv, talker_base, codec = (TTS_MODELS / f for f in QTTS)
@@ -205,16 +243,16 @@ def _read(p: Path) -> str:
     return p.read_text(encoding="utf-8") if p.is_file() else ""
 
 
-def _piper_speech(text: str, lang: str) -> Path:
+def _piper_speech(text: str, prefix: str) -> Path:
     from piper import PiperVoice
-    prefix = {"de": "de_DE-thorsten", "en": "en_US-ryan"}.get(lang)
-    if prefix is None:
-        raise ValueError("Thorsten (schnell) kann nur Deutsch und Englisch.")
-    if lang not in _piper:
-        _piper[lang] = PiperVoice.load(str(_find(TTS_MODELS, f"{prefix}*.onnx")))
+    if prefix not in _piper:
+        f = _piper_file(prefix)
+        if prefix not in models.PIPER_VOICES or f is None:
+            raise RuntimeError(f"Schnelle Stimme {prefix} ist nicht installiert (App → Modelle).")
+        _piper[prefix] = PiperVoice.load(str(f))
     path = _out("speech", "wav")
     with wave.open(str(path), "wb") as w:
-        _piper[lang].synthesize_wav(text, w)
+        _piper[prefix].synthesize_wav(text, w)
     return path
 
 
@@ -250,14 +288,8 @@ def music(caption: str, lyrics: str = "[Instrumental]", seconds: int = 60, langu
 
 
 def doctor() -> dict:
-    def has(folder, name):
-        return next(Path(folder).rglob(name), None) is not None
-    sd = has(HOME / "sd", "sd-cli.exe")
-    return {"home": str(HOME),
-            "image": sd and all((SD_MODELS / f).is_file() for f in QWEN),
-            "image_fast": sd and all((SD_MODELS / f).is_file() for f in FAST),
-            "video": sd and all((SD_MODELS / f).is_file() for f in VIDEO),
-            "speech": has(HOME / "models" / "tts", "de_DE-thorsten*.onnx"),
-            "voices": has(HOME / "tts", "qwen-tts.exe") and all((TTS_MODELS / f).is_file() for f in QTTS),
-            "sfx": has(HOME / "sa3", "sa3-generate.exe") and has(HOME / "models" / "sfx", "*dit*Q8_0.gguf"),
-            "music": has(HOME / "ace", "ace-synth.exe") and has(HOME / "models" / "ace", "acestep-v15-turbo-Q8_0.gguf")}
+    """What can be made right now (any installed model per kind)."""
+    have = {k: bool(models.installed(k)) for k in ("image", "edit", "video", "sfx", "music")}
+    speech, voices_ = any(_piper_file(p) for p in models.PIPER_VOICES), models.is_installed("qwen3-tts")
+    return {"home": str(HOME), **have, "image_fast": models.is_installed("z-image-turbo"),
+            "speech": speech, "voices": voices_, "voice": speech or voices_}
