@@ -2,6 +2,9 @@
 rem Media Creation Tool installer: everything (Python, engines, models) goes into this folder.
 rem Usage: install.bat [--skip wan22-5b ace-step-1.5 ...] [--accept-licenses] [--uninstall]
 setlocal
+rem another Python's settings must not leak into ours
+set "PYTHONHOME="
+set "PYTHONPATH="
 cd /d "%~dp0"
 set "UV_PYTHON_INSTALL_DIR=%~dp0python"
 set "UV_CACHE_DIR=%~dp0.cache\uv"

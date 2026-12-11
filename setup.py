@@ -93,6 +93,8 @@ def main():
     print("Weitere Modelle (FLUX.2, Chroma, SDXL, Wan2.1 1.3B, Stimmen ...) gibt es in der App unter Modelle.")
     if not a.accept_licenses and input("Lizenzen akzeptieren und installieren? [j/N] ").strip().lower() not in ("j", "y"):
         sys.exit("Abgebrochen.")
+    if models.SSL_ERROR:
+        print(f"Hinweis: Python-HTTPS nicht verfügbar ({models.SSL_ERROR}); lade mit curl.exe.")
     models.install_ffmpeg(progress)
     for i in ids:
         print(f"Modell: {models.BY_ID[i]['name']} (~{models.BY_ID[i]['size']} GB)")

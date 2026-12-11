@@ -4,7 +4,7 @@ Each entry: kinds (what it can make), size/vram in GB, content filter of the wei
 ('offen' = trained without content filtering, 'wenig' = little filtering, 'gefiltert' = filtered data
 and/or safety tuning, None = not applicable), the files it needs and whether install.bat takes it by default.
 Files with the same name are shared between models (VAEs, text encoders) and only deleted with the last user."""
-import hashlib, json, os, shutil, urllib.error, urllib.request, zipfile
+import hashlib, json, os, shutil, subprocess, urllib.error, urllib.request, zipfile
 from pathlib import Path
 
 HOME = Path(os.environ.get("MCT_HOME") or Path(__file__).resolve().parent.parent)
@@ -163,12 +163,34 @@ def catalog() -> list:
 
 # ---------- downloads ----------
 
+try:
+    import ssl  # noqa: F401  without it urllib has no https
+    SSL_ERROR = None
+except ImportError as e:  # seen on some PCs (broken/blocked OpenSSL DLL): fall back to Windows' curl.exe
+    SSL_ERROR = e
+
+
+def _curl(*args) -> bytes:
+    p = subprocess.run(["curl.exe", "-fL", "--retry", "3", "-A", "media-creation-tool", *args], stdout=subprocess.PIPE)
+    if p.returncode:
+        raise RuntimeError(f"Download fehlgeschlagen (curl {p.returncode}): {args[-1]}")
+    return p.stdout
+
+
+def get_json(url: str):
+    return json.loads(_curl("-sS", url)) if SSL_ERROR else json.load(urllib.request.urlopen(url, timeout=60))
+
+
 def download(url: str, dest: Path, report=None):
     """Resumable via <file>.part; a complete file is skipped."""
     if dest.is_file():
         return
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_name(dest.name + ".part")
+    if SSL_ERROR:
+        _curl("-C", "-", "-o", str(part), url)  # curl shows its own progress; -C - resumes the .part
+        part.replace(dest)
+        return
     have = part.stat().st_size if part.exists() else 0
     req = urllib.request.Request(url, headers={"User-Agent": "media-creation-tool", **({"Range": f"bytes={have}-"} if have else {})})
     try:
@@ -196,7 +218,7 @@ def download(url: str, dest: Path, report=None):
 def install_sd(report=None):
     if next((HOME / "sd").rglob("sd-cli.exe"), None):
         return
-    rel = json.load(urllib.request.urlopen("https://api.github.com/repos/leejet/stable-diffusion.cpp/releases/latest"))
+    rel = get_json("https://api.github.com/repos/leejet/stable-diffusion.cpp/releases/latest")
     asset = next(a for a in rel["assets"] if a["name"].endswith("win-vulkan-x64.zip"))
     z = HOME / "sd" / asset["name"]
     download(asset["browser_download_url"], z, report)
