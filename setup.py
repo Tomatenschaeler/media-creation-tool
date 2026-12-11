@@ -160,4 +160,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (RuntimeError, OSError) as e:  # plain message instead of a traceback
+        sys.exit(f"\nInstallation abgebrochen: {e}")

@@ -221,9 +221,15 @@ def download(url: str, dest: Path, report=None):
     if have and r.status != 206:  # server ignored the range: start over
         have = 0
     total, done, last = have + int(r.headers.get("Content-Length") or 0), have, 0
+    need_space(dest, total - have)
     with open(part, "ab" if have else "wb") as f:
         while chunk := r.read(1 << 20):
-            f.write(chunk)
+            try:
+                f.write(chunk)
+            except OSError as e:
+                if e.errno == 28:  # disk full: say so in plain words; the .part stays and resumes later
+                    need_space(dest, total - done)
+                raise
             done += len(chunk)
             if report and done - last > 16 << 20:
                 last = done
@@ -231,6 +237,15 @@ def download(url: str, dest: Path, report=None):
     part.replace(dest)
     if report:
         report(dest.name, done, total)
+
+
+def need_space(dest: Path, nbytes: int):
+    """Clear message instead of "[Errno 28] No space left on device"."""
+    free = shutil.disk_usage(dest.parent).free
+    if nbytes > free - (200 << 20):
+        raise RuntimeError(f"Zu wenig Speicherplatz auf Laufwerk {dest.anchor}: {dest.name} braucht {nbytes / 1e9:.1f} GB, "
+                           f"frei sind {free / 1e9:.1f} GB. Bitte Platz schaffen und erneut starten, der Download macht "
+                           f"dann weiter.")
 
 
 def install_sd(report=None):
