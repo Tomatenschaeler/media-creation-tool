@@ -27,6 +27,8 @@
                         ExpandedModeThresholdWidth="1100" IsSettingsVisible="True"
                         SelectionChanged="Nav_SelectionChanged">
             <NavigationView.MenuItems>
+                <NavigationViewItem Content="Assistent" Tag="chat"><NavigationViewItem.Icon><FontIcon Glyph="&#xE8BD;" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItemSeparator />
                 <NavigationViewItem Content="Bild" Tag="image"><NavigationViewItem.Icon><FontIcon Glyph="&#xE91B;" /></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItem Content="Bild bearbeiten" Tag="edit"><NavigationViewItem.Icon><FontIcon Glyph="&#xE70F;" /></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItem Content="Video" Tag="video"><NavigationViewItem.Icon><FontIcon Glyph="&#xE714;" /></NavigationViewItem.Icon></NavigationViewItem>
@@ -167,6 +169,63 @@
                     </StackPanel>
                 </ScrollViewer>
 
+                <!-- ===== Assistant: chat that picks tool and settings ===== -->
+                <Grid x:Name="ChatPanel" Visibility="Collapsed" Padding="28,20,24,12" RowSpacing="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Spacing="4">
+                        <Grid>
+                            <TextBlock Text="Assistent" Style="{StaticResource TitleTextBlockStyle}" />
+                            <Button HorizontalAlignment="Right" Style="{StaticResource SubtleButtonStyle}" Click="NewChat_Click" ToolTipService.ToolTip="Neuer Chat">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE710;" FontSize="14" />
+                                    <TextBlock Text="Neu" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Text="Sag einfach, was du willst. Der Assistent wählt Text, Stil, Länge und Stimme selbst und erstellt es." />
+                    </StackPanel>
+                    <Grid Grid.Row="1" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="1.4*" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox x:Name="ChatProvider" Header="Läuft über" HorizontalAlignment="Stretch" SelectionChanged="ChatProvider_SelectionChanged"
+                                  ToolTipService.ToolTip="Eingebaut braucht nichts weiter. LM Studio oder Ollama, wenn du dort schon Modelle hast.">
+                            <ComboBoxItem Content="Eingebaut" Tag="builtin" />
+                            <ComboBoxItem Content="LM Studio" Tag="lmstudio" />
+                            <ComboBoxItem Content="Ollama" Tag="ollama" />
+                        </ComboBox>
+                        <ComboBox x:Name="ChatModel" Grid.Column="1" Header="Sprachmodell" HorizontalAlignment="Stretch" SelectionChanged="ChatModel_SelectionChanged" />
+                    </Grid>
+                    <ScrollViewer x:Name="ChatScroll" Grid.Row="2" Padding="0,0,8,0">
+                        <StackPanel x:Name="ChatList" Spacing="10" Padding="0,4,0,8" />
+                    </ScrollViewer>
+                    <InfoBar x:Name="ChatInfo" Grid.Row="3" IsOpen="False" IsClosable="True" />
+                    <Grid Grid.Row="4" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="ChatInput" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" PreviewKeyDown="ChatInput_PreviewKeyDown"
+                                 PlaceholderText="z. B. erstelle einen Gangster-Rap-Song" AutomationProperties.Name="Nachricht an den Assistenten" />
+                        <Button x:Name="ChatSend" Grid.Column="1" Style="{StaticResource AccentButtonStyle}" VerticalAlignment="Bottom" Padding="12,8"
+                                Click="ChatSend_Click" ToolTipService.ToolTip="Senden (Enter, neue Zeile mit Umschalt+Enter)" AutomationProperties.Name="Senden">
+                            <FontIcon Glyph="&#xE724;" FontSize="16" />
+                        </Button>
+                        <Button x:Name="ChatStop" Grid.Column="1" VerticalAlignment="Bottom" Padding="12,8" Visibility="Collapsed"
+                                Click="Cancel_Click" ToolTipService.ToolTip="Abbrechen (Esc)" AutomationProperties.Name="Abbrechen">
+                            <Button.KeyboardAccelerators><KeyboardAccelerator Key="Escape" /></Button.KeyboardAccelerators>
+                            <FontIcon Glyph="&#xE71A;" FontSize="16" />
+                        </Button>
+                    </Grid>
+                </Grid>
                 <!-- ===== Stage: the result ===== -->
                 <Grid Grid.Column="1" Margin="0,12,16,8" CornerRadius="8"
                       Background="{ThemeResource LayerFillColorDefaultBrush}"
@@ -315,6 +374,7 @@
                             <SelectorBarItem Text="Video" Tag="video" />
                             <SelectorBarItem Text="Audio" Tag="audio" />
                             <SelectorBarItem Text="Stimmen" Tag="voice" />
+                            <SelectorBarItem Text="Assistent" Tag="chat" />
                         </SelectorBar>
                         <ComboBox x:Name="CensorFilter" Grid.Column="1" Header="Inhaltsfilter" MinWidth="190" SelectedIndex="0"
                                   SelectionChanged="ModelFilter_Changed"

@@ -12,8 +12,10 @@ HF = "https://huggingface.co/"
 SA3_TAG = "v0.2.7"
 SA3_URL = f"https://github.com/betweentwomidnights/sa3.cpp/releases/download/{SA3_TAG}/"
 SA3_ARCHIVES = [f"sa3-{SA3_TAG}-windows-x64-core.zip", f"sa3-{SA3_TAG}-windows-x64-vulkan.zip"]
+LLAMA_TAG = "b13171"  # pinned: "releases/latest" of llama.cpp does not point at the b-builds
+LLAMA_URL = f"https://github.com/ggml-org/llama.cpp/releases/download/{LLAMA_TAG}/llama-{LLAMA_TAG}-bin-win-vulkan-x64.zip"
 
-SD, SFX, TTS, ACE = "models/sd", "models/sfx", "models/tts", "models/ace"
+SD, SFX, TTS, ACE, LLM = "models/sd", "models/sfx", "models/tts", "models/ace", "models/llm"
 AE = ("Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors", SD)  # FLUX.1 VAE, also used by Z-Image
 T5 = ("city96/t5-v1_1-xxl-encoder-gguf/resolve/main/t5-v1_1-xxl-encoder-Q4_K_M.gguf", SD)
 CLIP_L = ("comfyanonymous/flux_text_encoders/resolve/main/clip_l.safetensors", SD)
@@ -86,6 +88,22 @@ CATALOG = [
      "size": 5.0, "vram": 6, "license": "Apache-2.0", "filter": "wenig",
      "files": [("samuelchristlie/Wan2.1-T2V-1.3B-GGUF/resolve/main/Wan2.1-T2V-1.3B-Q6_K.gguf", SD),
                ("Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors", SD), UMT5]},
+    # ---- chat assistant (picks the tool and its settings) ----
+    {"id": "qwen3-4b-chat", "kinds": ["chat"], "name": "Qwen3 4B Instruct", "family": "llm", "default": True, "engine": "llama",
+     "desc": "Kleiner, schneller Assistent für den Chat. Schreibt Songtexte und Prompts und ruft die Werkzeuge auf. "
+             "Dieselbe Datei wie bei Z-Image-Turbo, ist das installiert, lädt nichts nach.",
+     "size": 2.5, "vram": 4, "license": "Apache-2.0", "filter": "gefiltert",
+     "files": [("unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf", SD)]},
+    {"id": "qwen3-4b-chat-abliterated", "kinds": ["chat"], "name": "Qwen3 4B Instruct (abliterated)", "family": "llm",
+     "engine": "llama",
+     "desc": "Derselbe Assistent mit entfernten Ablehnungen, schreibt auch Texte, die das Original verweigert.",
+     "size": 2.5, "vram": 4, "license": "Apache-2.0", "filter": "offen",
+     "files": [("mradermacher/Huihui-Qwen3-4B-Instruct-2507-abliterated-GGUF/resolve/main/"
+                "Huihui-Qwen3-4B-Instruct-2507-abliterated.Q4_K_M.gguf", LLM)]},
+    {"id": "qwen3-8b-chat", "kinds": ["chat"], "name": "Qwen3 8B", "family": "llm", "engine": "llama",
+     "desc": "Größerer Assistent: bessere Songtexte und Ideen, etwas langsamer.",
+     "size": 4.7, "vram": 7, "license": "Apache-2.0", "filter": "gefiltert",
+     "files": [("unsloth/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf", LLM)]},
     # ---- audio ----
     {"id": "ace-step-1.5", "kinds": ["music"], "name": "ACE-Step 1.5", "family": "ace", "default": True, "engine": "ace",
      "desc": "Songs mit Gesang in vielen Sprachen oder instrumental, bis 3 Minuten.",
@@ -141,7 +159,7 @@ def installed(kind: str) -> list:
 
 
 ENGINES = {"sd": ("sd", "sd-cli.exe"), "sa3": ("sa3", "sa3-generate.exe"), "ace": ("ace", "ace-synth.exe"),
-           "tts": ("tts", "qwen-tts.exe")}
+           "tts": ("tts", "qwen-tts.exe"), "llama": ("llama", "llama-server.exe")}
 
 
 def _engine_ok(m) -> bool:
@@ -227,6 +245,16 @@ def install_sd(report=None):
     z.unlink()
 
 
+def install_llama(report=None):
+    if next((HOME / "llama").rglob("llama-server.exe"), None):
+        return
+    z = HOME / "llama" / "llama.zip"
+    download(LLAMA_URL, z, report)
+    with zipfile.ZipFile(z) as f:
+        f.extractall(HOME / "llama")
+    z.unlink()
+
+
 def install_sa3(report=None):
     if next((HOME / "sa3").rglob("sa3-generate.exe"), None):
         return
@@ -261,6 +289,8 @@ def install(model_id: str, report=None):
         install_sd(report)
     elif eng == "sa3":
         install_sa3(report)
+    elif eng == "llama":
+        install_llama(report)
     elif eng in ("ace", "tts") and not _engine_ok(m):
         raise RuntimeError(f"Die Engine für {m['name']} fehlt in diesem Paket. Bitte das Release-Zip neu entpacken.")
     for src, d in m["files"]:
@@ -279,7 +309,7 @@ def remove(model_id: str):
 
 if __name__ == "__main__":  # self-check: ids unique, every kind has a default, removal keeps shared files
     assert len(BY_ID) == len(CATALOG)
-    for kind in ("image", "edit", "video", "music", "sfx", "voice"):
+    for kind in ("image", "edit", "video", "music", "sfx", "voice", "chat"):
         assert any(kind in m["kinds"] and m.get("default") for m in CATALOG), kind
     assert {m["filter"] for m in CATALOG} <= {"offen", "wenig", "gefiltert", None}
     print("ok", len(CATALOG), "models")

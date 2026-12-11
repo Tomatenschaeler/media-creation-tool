@@ -146,6 +146,7 @@ public sealed partial class MainWindow : Window
 
         Nav.Loaded += (_, _) => { if (Nav.SettingsItem is NavigationViewItem s) s.Content = "Einstellungen"; };
         Nav.SelectedItem = Nav.MenuItems[0];
+        Closed += (_, _) => StopChatServer();
         _ = InitAsync();
         var file = Environment.GetCommandLineArgs().Skip(1).FirstOrDefault(File.Exists);
         if (file != null) _ = ShowFileAsync(file);
@@ -174,7 +175,7 @@ public sealed partial class MainWindow : Window
                 ["voices"] = "Stimmen und Klonen (Qwen3-TTS)", ["speech"] = "Schnelle Stimmen (Piper)" };
             ModelStatus.Text = string.Join("\n", names.Select(n =>
                 $"{(st.TryGetProperty(n.Key, out var v) && v.GetBoolean() ? "✓" : "✗ kein Modell –")} {n.Value}")) + "\nWeitere Modelle installierst du unter Modelle.";
-            ShowMode(mode);
+            if (chatOn) ShowChat(); else ShowMode(mode);
             if (!Catalog().Any(m => m.GetProperty("installed").GetBoolean())) OpenModels();  // first start: pick models
         }
         catch (Exception e) { ShowInfo(InfoBarSeverity.Error, "Backend nicht gefunden", e.Message); }
@@ -219,12 +220,16 @@ public sealed partial class MainWindow : Window
         SettingsPage.Visibility = args.IsSettingsSelected ? Visibility.Visible : Visibility.Collapsed;
         ModelsPage.Visibility = tag == "models" ? Visibility.Visible : Visibility.Collapsed;
         if (tag == "models") RenderModels();
+        else if (tag == "chat") ShowChat();
         else if (!args.IsSettingsSelected && tag != null) ShowMode(tag);
     }
 
     void ShowMode(string m)
     {
         mode = m;
+        chatOn = false;
+        ChatPanel.Visibility = Visibility.Collapsed;
+        Desk.Visibility = Visibility.Visible;
         var md = Modes[m];
         ModeTitle.Text = md.Title;
         ModeHint.Text = md.Hint;
@@ -771,7 +776,7 @@ public sealed partial class MainWindow : Window
     // ---------------- models ----------------
 
     static readonly Dictionary<string, string> KindNames = new()
-    { ["image"] = "Bild", ["edit"] = "Bearbeiten", ["video"] = "Video", ["music"] = "Musik", ["sfx"] = "Sound-Effekte", ["voice"] = "Stimmen" };
+    { ["image"] = "Bild", ["edit"] = "Bearbeiten", ["video"] = "Video", ["music"] = "Musik", ["sfx"] = "Sound-Effekte", ["voice"] = "Stimmen", ["chat"] = "Assistent" };
     static readonly Dictionary<string, (string Text, string Brush)> FilterBadges = new()
     {
         ["offen"] = ("Ohne Inhaltsfilter", "SystemFillColorCautionBackgroundBrush"),
@@ -959,5 +964,337 @@ public sealed partial class MainWindow : Window
     void LangBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (status.ValueKind == JsonValueKind.Object) ReloadVoices();
+    }
+
+    // ---------------- assistant (chat) ----------------
+
+    static readonly Dictionary<string, (string Title, string Glyph, string Mode)> ToolInfo = new()
+    {
+        ["generate_music"] = ("Song", "", "music"), ["generate_image"] = ("Bild", "", "image"),
+        ["edit_image"] = ("Bildbearbeitung", "", "edit"), ["generate_video"] = ("Video", "", "video"),
+        ["generate_speech"] = ("Sprachaufnahme", "", "voice"), ["generate_sfx"] = ("Sound-Effekt", "", "sfx"),
+    };
+    static readonly Dictionary<string, string> ArgNames = new()
+    {
+        ["caption"] = "Stil", ["lyrics"] = "Songtext", ["seconds"] = "Länge (s)", ["language"] = "Gesangssprache",
+        ["prompt"] = "Beschreibung", ["width"] = "Breite", ["height"] = "Höhe", ["quality"] = "Qualität",
+        ["instruction"] = "Änderung", ["image_path"] = "Bild", ["text"] = "Text", ["lang"] = "Sprache", ["voice"] = "Stimme",
+    };
+    static readonly string[] ChatSamples =
+        ["Erstelle einen Gangster-Rap-Song", "Mal ein Poster für ein Sommerfest am See",
+         "Lies „Herzlich willkommen bei uns!“ mit einer Frauenstimme vor", "Ein Gewitter mit Regen, 10 Sekunden",
+         "Ein kurzes Video von Wellen an einem Felsen"];
+    readonly List<JsonElement> chatHistory = [];
+    readonly List<string> chatRecent = [];
+    bool chatOn, chatLoading;
+
+    string ChatProviderId => (ChatProvider.SelectedItem as ComboBoxItem)?.Tag as string ?? "builtin";
+
+    void ShowChat()
+    {
+        chatOn = true;
+        Desk.Visibility = Visibility.Collapsed;
+        ChatPanel.Visibility = Visibility.Visible;
+        chatLoading = true;
+        var prov = settings.GetValueOrDefault("chat_provider", "builtin");
+        ChatProvider.SelectedItem = ChatProvider.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == prov) ?? ChatProvider.Items[0];
+        chatLoading = false;
+        _ = LoadChatModelsAsync();
+        if (ChatList.Children.Count == 0) ShowChatSamples();
+    }
+
+    void ChatProvider_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (chatLoading || ChatModel == null) return;
+        SaveSetting("chat_provider", ChatProviderId);
+        _ = LoadChatModelsAsync();
+    }
+
+    void ChatModel_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!chatLoading && ChatModel.SelectedItem is ComboBoxItem { Tag: string id } && id.Length > 0)
+            SaveSetting("chat_model_" + ChatProviderId, id);
+    }
+
+    async Task LoadChatModelsAsync()
+    {
+        var prov = ChatProviderId;
+        var items = new List<(string Id, string Name)>();
+        if (prov == "builtin")
+            items = Catalog().Where(m => KindsOf(m).Contains("chat") && m.GetProperty("installed").GetBoolean())
+                             .Select(m => (m.GetProperty("id").GetString()!, $"{m.GetProperty("name").GetString()} · {FilterText(m)}")).ToList();
+        else
+            try { items = (await RunCliAsync(["chat-models", prov], track: false)).GetProperty("models").EnumerateArray().Select(m => (m.GetString()!, m.GetString()!)).ToList(); }
+            catch { /* shown below as "not running" */ }
+        if (prov != ChatProviderId) return;  // user switched again meanwhile
+        chatLoading = true;
+        ChatModel.Items.Clear();
+        foreach (var (id, name) in items) ChatModel.Items.Add(new ComboBoxItem { Content = name, Tag = id });
+        var last = settings.GetValueOrDefault("chat_model_" + prov, "");
+        ChatModel.SelectedItem = ChatModel.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == last) ?? ChatModel.Items.FirstOrDefault();
+        ChatModel.IsEnabled = items.Count > 0;
+        chatLoading = false;
+        ChatInfo.IsOpen = items.Count == 0 && status.ValueKind == JsonValueKind.Object;
+        ChatInfo.Severity = InfoBarSeverity.Warning;
+        ChatInfo.ActionButton = prov == "builtin" ? MakeLinkButton("Zu den Modellen", OpenModels) : MakeLinkButton("Erneut prüfen", () => _ = LoadChatModelsAsync());
+        (ChatInfo.Title, ChatInfo.Message) = prov switch
+        {
+            "builtin" => ("Kein Sprachmodell installiert", "Installiere unter Modelle › Assistent zum Beispiel Qwen3 4B Instruct (2,5 GB)."),
+            "lmstudio" => ("LM Studio antwortet nicht", "Starte in LM Studio unter Developer den Server (Port 1234) und lade ein Modell mit Werkzeug-Unterstützung, z. B. Qwen3."),
+            _ => ("Ollama antwortet nicht", "Starte Ollama und lade ein Modell mit Werkzeug-Unterstützung, z. B. mit: ollama pull qwen3:4b"),
+        };
+        ChatSend.IsEnabled = items.Count > 0 && job == null;
+    }
+
+    void ShowChatSamples()
+    {
+        var res = Application.Current.Resources;
+        var panel = new StackPanel { Spacing = 4, Tag = "samples" };
+        panel.Children.Add(new TextBlock { Text = "Probier zum Beispiel", Style = (Style)res["CaptionTextBlockStyle"], Foreground = (Brush)res["TextFillColorSecondaryBrush"] });
+        foreach (var s in ChatSamples)
+        {
+            var b = new HyperlinkButton { Content = new TextBlock { Text = s, TextWrapping = TextWrapping.Wrap }, Padding = new Thickness(6, 3, 6, 3) };
+            b.Click += (_, _) => { ChatInput.Text = s; _ = SendChatAsync(); };
+            panel.Children.Add(b);
+        }
+        ChatList.Children.Add(panel);
+    }
+
+    void NewChat_Click(object sender, RoutedEventArgs e)
+    {
+        if (job != null) return;
+        chatHistory.Clear();
+        chatRecent.Clear();
+        ChatList.Children.Clear();
+        ShowChatSamples();
+        ChatInput.Focus(FocusState.Programmatic);
+    }
+
+    void ChatInput_PreviewKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        var shift = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Shift)
+                        .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+        if (e.Key == Windows.System.VirtualKey.Enter && !shift) { e.Handled = true; _ = SendChatAsync(); }
+    }
+
+    void ChatSend_Click(object sender, RoutedEventArgs e) => _ = SendChatAsync();
+
+    async Task SendChatAsync()
+    {
+        var text = ChatInput.Text.Trim();
+        if (text.Length == 0 || job != null || !ChatSend.IsEnabled) return;
+        foreach (var s in ChatList.Children.OfType<StackPanel>().Where(p => (p.Tag as string) == "samples").ToList()) ChatList.Children.Remove(s);
+        ChatInput.Text = "";
+        ChatInfo.IsOpen = false;
+        AddBubble(text, user: true);
+        var userMsg = JsonSerializer.SerializeToElement(new { role = "user", content = text });
+        chatHistory.Add(userMsg);
+        var recent = chatRecent.ToList();
+        if (current != null && !recent.Contains(current.Path)) recent.Add(current.Path);  // "bearbeite das Bild" = the one on stage
+        var req = new { messages = chatHistory, provider = ChatProviderId, model = (ChatModel.SelectedItem as ComboBoxItem)?.Tag as string ?? "", recent };
+        var reqFile = Path.Combine(Path.GetTempPath(), $"mct_chat_{Environment.ProcessId}.json");
+        await File.WriteAllTextAsync(reqFile, JsonSerializer.Serialize(req), new UTF8Encoding(false));
+
+        var res = Application.Current.Resources;
+        var statusText = new TextBlock { Text = "Assistent startet …", VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)res["TextFillColorSecondaryBrush"] };
+        var statusRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        statusRow.Children.Add(new ProgressRing { IsActive = true, Width = 16, Height = 16 });
+        statusRow.Children.Add(statusText);
+        ChatList.Children.Add(statusRow);
+        ScrollChatDown();
+        var phase = "Assistent startet …";
+        var t0 = DateTime.Now;
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        timer.Tick += (_, _) => statusText.Text = $"{phase} {(int)(DateTime.Now - t0).TotalSeconds} s";
+        timer.Start();
+        ChatSend.Visibility = Visibility.Collapsed;
+        ChatStop.Visibility = Visibility.Visible;
+        StackPanel? card = null;
+        try
+        {
+            var final = await StreamCliAsync(["chat", reqFile], async ev =>
+            {
+                if (ev.TryGetProperty("status", out var st)) phase = st.GetString()!;
+                else if (ev.TryGetProperty("say", out var say)) AddBubble(say.GetString()!, user: false);
+                else if (!ev.TryGetProperty("path", out _) && ev.TryGetProperty("tool", out var tool))  // "path" events name their tool too
+                {
+                    card = AddToolCard(tool.GetString()!, ev.GetProperty("args"));
+                    phase = $"{ToolInfo.GetValueOrDefault(tool.GetString()!).Title ?? "Auftrag"} wird erstellt …";
+                    t0 = DateTime.Now;
+                }
+                else if (ev.TryGetProperty("path", out var path))
+                {
+                    var p = path.GetString()!;
+                    chatRecent.Add(p);
+                    if (card != null) MarkToolDone(card, p, (int)(DateTime.Now - t0).TotalSeconds);
+                    await ReloadStripAsync();
+                    await ShowFileAsync(p);
+                }
+                else if (ev.TryGetProperty("tool_error", out var err))
+                {
+                    if (card != null) ((TextBlock)((StackPanel)card.Children[0]).Children[1]).Text = "Fehlgeschlagen";
+                    AddBubble("Das hat nicht geklappt: " + err.GetString(), user: false, error: true);
+                }
+                ChatList.Children.Remove(statusRow);
+                ChatList.Children.Add(statusRow);
+                ScrollChatDown();
+            });
+            chatHistory.AddRange(final.GetProperty("messages").EnumerateArray().Select(m => m.Clone()));
+        }
+        catch (OperationCanceledException) { chatHistory.Remove(userMsg); AddBubble("Abgebrochen.", user: false, error: true); }
+        catch (Exception ex) { chatHistory.Remove(userMsg); AddBubble(ex.Message, user: false, error: true); }
+        finally
+        {
+            timer.Stop();
+            ChatList.Children.Remove(statusRow);
+            ChatSend.Visibility = Visibility.Visible;
+            ChatStop.Visibility = Visibility.Collapsed;
+            File.Delete(reqFile);
+            ScrollChatDown();
+            ChatInput.Focus(FocusState.Programmatic);
+        }
+    }
+
+    /// <summary>Like RunCliAsync, but hands every event line to onEvent; the last line is the result.
+    /// Mid-run failures come as "tool_error", so a final "error" always means the whole call failed.</summary>
+    async Task<JsonElement> StreamCliAsync(string[] args, Func<JsonElement, Task> onEvent)
+    {
+        if (!File.Exists(python)) throw new FileNotFoundException("Python-Umgebung fehlt. Bitte install.bat ausführen.", python);
+        var psi = new ProcessStartInfo(python) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true,
+            RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8, WorkingDirectory = home };
+        psi.ArgumentList.Add(cli);
+        foreach (var a in args) psi.ArgumentList.Add(a);
+        psi.Environment["PYTHONIOENCODING"] = "utf-8";
+        var p = Process.Start(psi)!;
+        job = p;
+        try
+        {
+            _ = p.StandardError.ReadToEndAsync();
+            JsonElement? last = null;
+            string? line;
+            while ((line = await p.StandardOutput.ReadLineAsync()) != null)
+            {
+                JsonElement ev;
+                try { ev = JsonDocument.Parse(line).RootElement.Clone(); } catch { continue; }  // stray engine output
+                last = ev;
+                if (ev.ValueKind == JsonValueKind.Object && !ev.TryGetProperty("error", out _) && !ev.TryGetProperty("messages", out _)) await onEvent(ev);
+            }
+            await p.WaitForExitAsync();
+            if (last is not { } res) throw new OperationCanceledException();
+            if (res.TryGetProperty("error", out var err)) throw new InvalidOperationException(err.GetString());
+            return res;
+        }
+        finally { job = null; }
+    }
+
+    void AddBubble(string text, bool user, bool error = false)
+    {
+        var res = Application.Current.Resources;
+        var tb = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+        if (user) tb.Foreground = (Brush)res["TextOnAccentFillColorPrimaryBrush"];
+        ChatList.Children.Add(new Border
+        {
+            Child = tb, Padding = new Thickness(12, 8, 12, 9), CornerRadius = new CornerRadius(8), MaxWidth = 330,
+            HorizontalAlignment = user ? HorizontalAlignment.Right : HorizontalAlignment.Left, BorderThickness = new Thickness(user ? 0 : 1),
+            Background = (Brush)res[user ? "AccentFillColorDefaultBrush" : error ? "SystemFillColorCriticalBackgroundBrush" : "CardBackgroundFillColorDefaultBrush"],
+            BorderBrush = (Brush)res["CardStrokeColorDefaultBrush"],
+        });
+        ScrollChatDown();
+    }
+
+    /// <summary>Card showing what the assistant chose; long values (lyrics) fold away.</summary>
+    StackPanel AddToolCard(string tool, JsonElement args)
+    {
+        var res = Application.Current.Resources;
+        var (title, glyph, _) = ToolInfo.GetValueOrDefault(tool, ("Auftrag", "", ""));
+        var body = new StackPanel { Spacing = 6 };
+        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        head.Children.Add(new FontIcon { Glyph = glyph, FontSize = 16, Foreground = (Brush)res["AccentTextFillColorPrimaryBrush"] });
+        head.Children.Add(new TextBlock { Text = $"{title} wird erstellt …", Style = (Style)res["BodyStrongTextBlockStyle"] });
+        body.Children.Add(head);
+        foreach (var a in args.EnumerateObject())
+        {
+            var val = a.Value.ValueKind == JsonValueKind.String ? a.Value.GetString()! : a.Value.ToString();
+            var label = ArgNames.GetValueOrDefault(a.Name, a.Name);
+            if (a.Name == "image_path") val = Path.GetFileName(val);
+            if (val.Length > 140 || val.Contains('\n'))
+                body.Children.Add(new Expander
+                {
+                    Header = label, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                    Content = new ScrollViewer { MaxHeight = 260, Content = new TextBlock { Text = val, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true } },
+                });
+            else
+            {
+                var line = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+                line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = label + ": ", Foreground = (Brush)res["TextFillColorSecondaryBrush"] });
+                line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = val });
+                body.Children.Add(line);
+            }
+        }
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 2, 0, 0) };
+        var argsCopy = args.Clone();
+        if (ToolInfo.ContainsKey(tool)) buttons.Children.Add(MakeLinkButton("Im Formular anpassen", () => OpenInForm(tool, argsCopy)));
+        body.Children.Add(buttons);
+        ChatList.Children.Add(new Border
+        {
+            Child = body, Padding = new Thickness(14, 12, 14, 12), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
+            Background = (Brush)res["CardBackgroundFillColorDefaultBrush"], BorderBrush = (Brush)res["CardStrokeColorDefaultBrush"],
+        });
+        ScrollChatDown();
+        return body;
+    }
+
+    void MarkToolDone(StackPanel card, string path, int seconds)
+    {
+        var head = (TextBlock)((StackPanel)card.Children[0]).Children[1];
+        head.Text = head.Text.Replace("wird erstellt …", $"fertig ({seconds} s)");
+        var buttons = (StackPanel)card.Children[^1];
+        buttons.Children.Insert(0, MakeLinkButton("Anzeigen", () => _ = ShowFileAsync(path)));
+    }
+
+    /// <summary>Opens the generator page with the assistant's settings filled in, to tweak and run again.</summary>
+    void OpenInForm(string tool, JsonElement args)
+    {
+        var m = ToolInfo[tool].Mode;
+        Nav.SelectedItem = Nav.MenuItems.OfType<NavigationViewItem>().First(i => (string)i.Tag == m);
+        string Str(string k) => args.TryGetProperty(k, out var v) ? (v.ValueKind == JsonValueKind.String ? v.GetString()! : v.ToString()) : "";
+        if (m == "voice")
+        {
+            VoiceTabs.SelectedItem = VoiceTabs.Items[0];
+            SpeakText.Text = Str("text");
+            LangBox.SelectedItem = LangBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == Str("lang")) ?? LangBox.SelectedItem;
+            ReloadVoices(Str("voice"));
+            return;
+        }
+        foreach (var a in args.EnumerateObject())
+        {
+            var s = Str(a.Name);
+            var num = double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : double.NaN;
+            switch (inputs.GetValueOrDefault(a.Name))
+            {
+                case TextBox t: t.Text = s; break;
+                case Slider sl when !double.IsNaN(num): sl.Value = num; break;
+                case NumberBox n when !double.IsNaN(num): n.Value = num; break;
+                case ComboBox c: c.SelectedItem = c.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s) ?? c.SelectedItem; break;
+                case StackPanel pk when File.Exists(s): _ = SetEditSourceAsync(pk, s); break;
+            }
+        }
+        ShowInfo(InfoBarSeverity.Informational, "Einstellungen vom Assistenten übernommen", "Passe sie an und klick auf Erstellen.");
+    }
+
+    void ScrollChatDown()
+    {
+        ChatScroll.UpdateLayout();
+        ChatScroll.ChangeView(null, ChatScroll.ScrollableHeight, null);
+    }
+
+    void StopChatServer()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(python) { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = home,
+                ArgumentList = { cli, "chat-stop" } });
+        }
+        catch { /* nothing running */ }
     }
 }

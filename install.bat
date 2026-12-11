@@ -1,6 +1,6 @@
 @echo off
 rem Media Creation Tool installer: everything (Python, engines, models) goes into this folder.
-rem Usage: install.bat [--accept-licenses] [--uninstall]
+rem Usage: install.bat [--accept-licenses] [--app | --portable] [--uninstall]
 setlocal
 rem another Python's settings must not leak into ours
 set "PYTHONHOME="

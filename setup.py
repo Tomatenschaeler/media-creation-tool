@@ -1,10 +1,12 @@
-"""media-creation-tool installer (Windows). Started by install.bat; everything goes into this folder.
+"""media-creation-tool installer (Windows). Started by install.bat; Python, engines and models all live in this folder.
 
-  install.bat [--accept-licenses] [--uninstall]
+  install.bat [--accept-licenses] [--app | --portable] [--uninstall]
 
-Installs no models: they are installed from the app (Modelle).
-
-Idempotent and resumable: run it again to finish an interrupted download.
+Two ways to install (asked on the first run, remembered in install-mode.txt):
+  app       like a normal Windows app: Start menu + desktop shortcut, entry under Settings > Apps (uninstall there),
+            connected to Claude Desktop, Claude Code and LM Studio.
+  portable  nothing outside this folder: start with "Media Creation Tool.bat". Delete the folder and everything is gone.
+Installs no models: they are installed from the app (Modelle). Idempotent: run it again to update or switch modes.
 """
 import argparse, json, os, shutil, subprocess, sys
 from pathlib import Path
@@ -14,8 +16,11 @@ sys.path.insert(0, str(HOME / "mct"))
 import models  # noqa: E402  catalog, downloads and engine installs (shared with the app)
 
 PY = HOME / ".venv" / "Scripts"
+EXE = HOME / "gui" / "MediaCreationTool.exe"
+MODE_FILE = HOME / "install-mode.txt"
+UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\MediaCreationTool"
 LICENSES = """Downloaded from their original sources (this tool does not redistribute them):
-  - stable-diffusion.cpp, sa3.cpp, acestep.cpp, qwentts.cpp: MIT | Qwen3-TTS: Apache-2.0 | FFmpeg: GPL
+  - stable-diffusion.cpp, sa3.cpp, acestep.cpp, qwentts.cpp, llama.cpp: MIT | Qwen3-TTS: Apache-2.0 | FFmpeg: GPL
   - piper-tts: GPL-3
   - Models are installed later in the app; each card there shows its license"""
 NAME = "media-creation-tool"
@@ -39,6 +44,9 @@ def register(remove=False):
         if not path.parent.exists():
             continue
         data = read_json(path)
+        servers = data.get("mcpServers", {})
+        if remove and NAME not in servers:
+            continue  # not ours to touch (portable mode must not write outside this folder)
         if path.exists() and not Path(f"{path}.mct.bak").exists():
             shutil.copy(path, f"{path}.mct.bak")
         servers = data.setdefault("mcpServers", {})
@@ -49,12 +57,14 @@ def register(remove=False):
         else:
             servers[NAME] = {**extra, **ENTRY}
         path.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        print(f"  {name}: {'entfernt' if remove else 'verbunden'}")
+        print(f"  {name}: {'getrennt' if remove else 'verbunden'}")
     (HOME / "mcp-snippet.json").write_text(json.dumps({"mcpServers": {NAME: ENTRY}}, indent=2), encoding="utf-8")
 
 
 def install_commands(remove=False):
     cmds = Path.home() / ".claude" / "commands"
+    if not cmds.exists() and remove:
+        return
     if not cmds.parent.exists():
         return
     cmds.mkdir(exist_ok=True)
@@ -70,33 +80,83 @@ def shortcuts(remove=False):
             lnk.unlink(missing_ok=True)
             continue
         ps = (f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{lnk}');"
-              f"$s.TargetPath='{HOME / 'gui' / 'MediaCreationTool.exe'}';"
+              f"$s.TargetPath='{EXE}';"
               f"$s.WorkingDirectory='{HOME}';$s.Description='Media Creation Tool';$s.Save()")
         subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=True)
+
+
+def apps_entry(remove=False):
+    """Entry under Settings > Apps, so the tool uninstalls like any other app."""
+    import winreg
+    if remove:
+        try:
+            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY)
+        except FileNotFoundError:
+            pass
+        return
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY) as k:
+        for name, value in {"DisplayName": "Media Creation Tool", "Publisher": "Tomatenschaeler",
+                            "DisplayIcon": str(EXE), "InstallLocation": str(HOME),
+                            "UninstallString": f'"{HOME / "uninstall.bat"}"'}.items():
+            winreg.SetValueEx(k, name, 0, winreg.REG_SZ, value)
+        for name in ("NoModify", "NoRepair"):
+            winreg.SetValueEx(k, name, 0, winreg.REG_DWORD, 1)
+
+
+def leave_system():
+    """Remove everything outside this folder (portable mode, uninstall)."""
+    register(True); install_commands(True); shortcuts(True); apps_entry(True)
+
+
+def ask_mode(a) -> str:
+    if a.app or a.portable:
+        return "app" if a.app else "portable"
+    last = MODE_FILE.read_text().strip() if MODE_FILE.exists() else "app"
+    if a.accept_licenses:  # unattended: keep the earlier choice
+        return last
+    print("\nWie soll installiert werden?\n"
+          "  [1] Als normale App: Verknüpfungen auf dem Desktop und im Startmenü, Eintrag unter\n"
+          "      Einstellungen > Apps (dort deinstallieren), verbunden mit Claude und LM Studio.\n"
+          "  [2] Nur dieser Ordner: nichts außerhalb des Ordners. Start mit 'Media Creation Tool.bat'.\n"
+          "      Ordner löschen = alles weg.")
+    pick = input(f"Auswahl [1/2, Enter = {'1' if last == 'app' else '2'}]: ").strip()
+    return {"1": "app", "2": "portable"}.get(pick, last)
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--accept-licenses", action="store_true")
-    ap.add_argument("--uninstall", action="store_true", help="remove shortcuts, commands and client entries")
+    ap.add_argument("--app", action="store_true", help="install like a normal app (shortcuts, Apps entry, Claude)")
+    ap.add_argument("--portable", action="store_true", help="nothing outside this folder")
+    ap.add_argument("--uninstall", action="store_true", help="remove everything outside this folder")
     a = ap.parse_args()
     if a.uninstall:
-        register(True); install_commands(True); shortcuts(True)
-        return print(f"Entfernt. Zum Löschen der Modelle den Ordner {HOME} löschen.")
+        leave_system()
+        return print(f"Verknüpfungen und Verbindungen entfernt. Programm, Modelle und Ergebnisse liegen nur noch in {HOME}.")
     print(LICENSES)
-    print(f"\nInstalliert nach {HOME}: App, Python-Umgebung und FFmpeg. Modelle lädst du danach in der App unter Modelle.")
-    if not a.accept_licenses and input("Lizenzen akzeptieren und installieren? [j/N] ").strip().lower() not in ("j", "y"):
+    if not a.accept_licenses and input("\nLizenzen akzeptieren und installieren? [j/N] ").strip().lower() not in ("j", "y"):
         sys.exit("Abgebrochen.")
+    mode = ask_mode(a)
+    MODE_FILE.write_text(mode)
+    print(f"\nInstalliert nach {HOME} ({'als App' if mode == 'app' else 'nur dieser Ordner'}): App, Python-Umgebung, FFmpeg.")
     if models.SSL_ERROR:
         print(f"Hinweis: Python-HTTPS nicht verfügbar ({models.SSL_ERROR}); lade mit curl.exe.")
     print("Werkzeug: FFmpeg")
     models.install_ffmpeg(progress)
-    print("Verbinden:")
-    register(); install_commands(); shortcuts()
+    if mode == "app":
+        print("Verbinden:")
+        register(); install_commands(); shortcuts(); apps_entry()
+        start = "'Media Creation Tool' auf dem Desktop oder im Startmenü"
+    else:
+        leave_system()  # undo an earlier app-mode install
+        start = f"'Media Creation Tool.bat' in {HOME}"
     import core
     print("Status:", core.doctor())
-    print("\nFertig. Start: 'Media Creation Tool' auf dem Desktop, dort unter Modelle die gewünschten Modelle installieren."
-          "\nClaude/LM Studio neu starten für /generate-image usw.")
+    print(f"\nFertig. Start: {start}. Dort unter Modelle die gewünschten Modelle installieren.")
+    if mode == "app":
+        print("Claude/LM Studio neu starten für /generate-image usw.")
+    else:
+        print("Für Claude oder LM Studio: den Inhalt von mcp-snippet.json in deren MCP-Einstellungen eintragen.")
 
 
 if __name__ == "__main__":

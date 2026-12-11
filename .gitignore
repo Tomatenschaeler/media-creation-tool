@@ -17,3 +17,5 @@ app/bin/
 app/obj/
 voices/
 settings.json
+llama/
+install-mode.txt
