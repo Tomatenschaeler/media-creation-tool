@@ -30,8 +30,8 @@ Es braucht keine Cloud und kein Konto, und das Tool selbst filtert keine Inhalte
 1. Zip aus [Releases](../../releases) laden und dorthin entpacken, wo es bleiben soll (z. B. `D:\media-creation-tool`).
 2. `install.bat` doppelklicken.
 
-Alles landet in diesem einen Ordner: Python, Engines, Modelle (empfohlene Modelle ca. 39 GB) und Ergebnisse (`out\`).
-Teile weglassen: `install.bat --skip wan22-5b ace-step-1.5` (Modell-IDs siehe `mct\models.py`). Ein abgebrochener Download geht beim nächsten Start weiter.
+Der Installer lädt keine Modelle. Die wählst du danach in der App unter „Modelle“ (je 0,3–11 GB; die als „Empfohlen“ markierten zusammen ca. 39 GB).
+Alles landet in diesem einen Ordner: Python, Engines, Modelle und Ergebnisse (`out\`). Ein abgebrochener Download geht beim nächsten Klick weiter.
 Der Installer legt die Verknüpfung „Media Creation Tool“ auf Desktop und im Startmenü an und verbindet
 Claude Desktop, Claude Code und LM Studio automatisch (danach neu starten). Andere MCP-Clients:
 `mcp-snippet.json` im Ordner. ChatGPT nimmt nur Remote-MCP-Server und geht deshalb nicht.
@@ -51,4 +51,4 @@ weil Teile in den Arbeitsspeicher ausgelagert werden.
 
 ## Lizenzen
 
-Code: MIT. Modelle und Engines lädt der Installer von ihren Originalquellen; ihre Lizenzen zeigt er vor dem Download an.
+Code: MIT. Modelle und Engines werden von ihren Originalquellen geladen; die Lizenz steht auf jeder Modellkarte in der App.

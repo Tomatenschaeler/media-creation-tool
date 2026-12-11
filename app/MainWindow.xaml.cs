@@ -175,6 +175,7 @@ public sealed partial class MainWindow : Window
             ModelStatus.Text = string.Join("\n", names.Select(n =>
                 $"{(st.TryGetProperty(n.Key, out var v) && v.GetBoolean() ? "✓" : "✗ kein Modell –")} {n.Value}")) + "\nWeitere Modelle installierst du unter Modelle.";
             ShowMode(mode);
+            if (!Catalog().Any(m => m.GetProperty("installed").GetBoolean())) OpenModels();  // first start: pick models
         }
         catch (Exception e) { ShowInfo(InfoBarSeverity.Error, "Backend nicht gefunden", e.Message); }
         await ReloadStripAsync();

@@ -1,8 +1,8 @@
 """media-creation-tool installer (Windows). Started by install.bat; everything goes into this folder.
 
-  install.bat [--skip <model-id> ...] [--accept-licenses] [--uninstall]
+  install.bat [--accept-licenses] [--uninstall]
 
-Installs the default models; more are installed from the app (Modelle). Model ids: see mct/models.py.
+Installs no models: they are installed from the app (Modelle).
 
 Idempotent and resumable: run it again to finish an interrupted download.
 """
@@ -16,10 +16,8 @@ import models  # noqa: E402  catalog, downloads and engine installs (shared with
 PY = HOME / ".venv" / "Scripts"
 LICENSES = """Downloaded from their original sources (this tool does not redistribute them):
   - stable-diffusion.cpp, sa3.cpp, acestep.cpp, qwentts.cpp: MIT | Qwen3-TTS: Apache-2.0 | FFmpeg: GPL
-  - Each model has its own license; the app shows it under Modelle (most are Apache-2.0)
-  - Stable Audio 3 Small SFX: Stability AI Community License (free below USD 1M annual revenue)
-  - T5Gemma encoder: Gemma Terms of Use | ACE-Step 1.5: MIT (check upstream for commercial use)
-  - Piper voices and piper-tts (GPL-3): see their model cards"""
+  - piper-tts: GPL-3
+  - Models are installed later in the app; each card there shows its license"""
 NAME = "media-creation-tool"
 ENTRY = {"command": str(PY / "python.exe"), "args": [str(HOME / "mct" / "mcp_server.py")]}
 OLD_ENTRIES = ("audiogen", "local-media", "local-audio")  # earlier prototypes, replaced by this tool
@@ -79,34 +77,26 @@ def shortcuts(remove=False):
 
 def main():
     ap = argparse.ArgumentParser()
-    defaults = [m["id"] for m in models.CATALOG if m.get("default")]
-    ap.add_argument("--skip", nargs="*", default=[], choices=defaults, help="default models to leave out")
     ap.add_argument("--accept-licenses", action="store_true")
     ap.add_argument("--uninstall", action="store_true", help="remove shortcuts, commands and client entries")
     a = ap.parse_args()
     if a.uninstall:
         register(True); install_commands(True); shortcuts(True)
         return print(f"Entfernt. Zum Löschen der Modelle den Ordner {HOME} löschen.")
-    ids = [i for i in defaults if i not in a.skip]
     print(LICENSES)
-    print(f"\nInstalliert nach {HOME}: {', '.join(ids)} (~{sum(models.BY_ID[i]['size'] for i in ids):.0f} GB)")
-    print("Weitere Modelle (FLUX.2, Chroma, SDXL, Wan2.1 1.3B, Stimmen ...) gibt es in der App unter Modelle.")
+    print(f"\nInstalliert nach {HOME}: App, Python-Umgebung und FFmpeg. Modelle lädst du danach in der App unter Modelle.")
     if not a.accept_licenses and input("Lizenzen akzeptieren und installieren? [j/N] ").strip().lower() not in ("j", "y"):
         sys.exit("Abgebrochen.")
     if models.SSL_ERROR:
         print(f"Hinweis: Python-HTTPS nicht verfügbar ({models.SSL_ERROR}); lade mit curl.exe.")
+    print("Werkzeug: FFmpeg")
     models.install_ffmpeg(progress)
-    for i in ids:
-        print(f"Modell: {models.BY_ID[i]['name']} (~{models.BY_ID[i]['size']} GB)")
-        try:
-            models.install(i, progress)
-        except RuntimeError as e:  # e.g. engine missing in a source checkout
-            print("  übersprungen:", e)
     print("Verbinden:")
     register(); install_commands(); shortcuts()
     import core
     print("Status:", core.doctor())
-    print("\nFertig. Start: 'Media Creation Tool' auf dem Desktop. Claude/LM Studio neu starten für /generate-image usw.")
+    print("\nFertig. Start: 'Media Creation Tool' auf dem Desktop, dort unter Modelle die gewünschten Modelle installieren."
+          "\nClaude/LM Studio neu starten für /generate-image usw.")
 
 
 if __name__ == "__main__":
