@@ -21,7 +21,7 @@ The following are **downloaded by the user** from their original sources during 
 | [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) | GitHub releases | MIT |
 | [sa3.cpp](https://github.com/betweentwomidnights/sa3.cpp) | GitHub releases | MIT |
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) | GitHub releases | MIT |
-| AI models (Qwen, FLUX, Chroma, SDXL, Wan, ACE-Step, Stable Audio, Qwen3-TTS, Piper voices) | Hugging Face | See each model card in the app and on Hugging Face |
+| AI models (Qwen, LFM2.5, FLUX, Chroma, SDXL, Wan, ACE-Step, Stable Audio, Qwen3-TTS, Piper voices) | Hugging Face | See each model card in the app and on Hugging Face |
 
 Model licenses differ. Some restrict commercial use (e.g. FLUX.1 dev: non-commercial; Stability Community: free up to
-USD 1M annual revenue) or require attribution. You are responsible for complying with them.
+USD 1M annual revenue; LFM Open License: free up to USD 10M) or require attribution. You are responsible for complying with them.

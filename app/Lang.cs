@@ -99,7 +99,7 @@ static class Lang
         ["Neu"] = "New", ["Neuer Chat"] = "New chat",
         ["Nimm 5 bis 30 Sekunden einer Stimme auf oder wähle eine Audiodatei. Eine ruhige Aufnahme ohne Musik klingt am ähnlichsten."] =
             "Record 5 to 30 seconds of a voice or choose an audio file. A calm recording without music sounds closest.",
-        ["Nur installierte"] = "Installed only", ["Ohne Grafikkarte"] = "No graphics card",
+        ["Nur installierte"] = "Installed only", ["Ohne Grafikkarte"] = "No graphics card", ["Modelltyp"] = "Model type",
         ["Nur Modelle, die auf dem Prozessor mit 8 GB RAM laufen. Ist an, wenn keine Grafikkarte erkannt wurde."] = "Only models that run on the CPU with 8 GB RAM. On when no graphics card was found.", ["Öffnen"] = "Open", ["Ohne Inhaltsfilter"] = "No content filter",
         ["Probe anhören"] = "Play sample",
         ["Probier ein Beispiel links aus, wähle etwas im Verlauf oder zieh ein Bild oder eine Audiodatei hierher."] =

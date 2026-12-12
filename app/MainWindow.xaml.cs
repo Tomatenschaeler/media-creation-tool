@@ -830,14 +830,14 @@ public sealed partial class MainWindow : Window
         ModelList.Children.Clear();
         if (status.ValueKind == JsonValueKind.Object && status.TryGetProperty("free_gb", out var free))
             ModelsHint.Text = T($"Installiere weitere Modelle mit einem Klick. Alles läuft lokal. Frei auf dem Laufwerk: {free.GetDouble():0} GB.", $"Install more models with one click. Everything runs locally. Free on the drive: {free.GetDouble():0} GB.");
-        var kind = (KindFilter.SelectedItem as SelectorBarItem)?.Tag as string ?? "";
+        var kind = (KindFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
         var censor = (CensorFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
         var maxSize = double.Parse((SizeFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "99");
         var shown = Catalog().Where(m =>
         {
             var kinds = KindsOf(m);
             var filter = m.GetProperty("filter").ValueKind == JsonValueKind.String ? m.GetProperty("filter").GetString() : null;
-            return (kind == "" || kinds.Contains(kind) || (kind == "audio" && kinds.Any(k => k is "music" or "sfx")))
+            return (kind == "" || kinds.Contains(kind))
                 && (censor == "" || filter == censor)
                 && m.GetProperty("size").GetDouble() <= maxSize
                 && (InstalledFilter.IsOn != true || m.GetProperty("installed").GetBoolean())
@@ -865,7 +865,7 @@ public sealed partial class MainWindow : Window
         card.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         card.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var head = new FlowPanel { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Left };  // badges wrap in narrow columns
         head.Children.Add(new TextBlock { Text = name, Style = (Style)res["BodyStrongTextBlockStyle"], VerticalAlignment = VerticalAlignment.Center });
         if (m.TryGetProperty("default", out var d) && d.GetBoolean()) head.Children.Add(MakeTag(T("Empfohlen", "Recommended"), "AccentFillColorDefaultBrush", "TextOnAccentFillColorPrimaryBrush"));
         if (m.GetProperty("filter").ValueKind == JsonValueKind.String)

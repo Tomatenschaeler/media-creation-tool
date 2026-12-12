@@ -55,6 +55,11 @@ exits after 10 minutes without a request (`MCT_IDLE_MIN`, 0 = never). Multiple G
 Recommended: GPU with 16 GB VRAM (Vulkan: AMD, NVIDIA, Intel) and 32 GB RAM. Less works more slowly,
 because parts are offloaded to system memory.
 
+**Without a graphics card** (e.g. an older laptop with 8 GB RAM): music, sound effects, voices and the assistant also run on
+the CPU. On the models page, turn on the "No graphics card" filter (it is on automatically when no GPU is found) and install
+the models shown there, e.g. ACE-Step 1.5 small, Stable Audio 3 SFX, Qwen3-TTS 0.6B, the Piper voices and Qwen3.5 2B or
+LFM2.5 1.2B as the assistant. Expect minutes instead of seconds; images and video need a graphics card.
+
 ## Legal
 
 - **License:** The code of this project is released under the [MIT License](LICENSE), **without any warranty**.
