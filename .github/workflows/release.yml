@@ -84,7 +84,7 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-24.04, plat: linux-x64, cmake: "-DGGML_VULKAN=ON -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DCMAKE_INSTALL_RPATH=$ORIGIN" }
-          - { os: macos-14, plat: macos-arm64, cmake: "-DCMAKE_INSTALL_RPATH=@loader_path" }
+          - { os: macos-latest, plat: macos-arm64, cmake: "-DCMAKE_INSTALL_RPATH=@loader_path" }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
