@@ -76,7 +76,6 @@ static class Lang
 
     static readonly Dictionary<string, string> Xaml = new()
     {
-        ["  ·  läuft komplett lokal"] = "  ·  runs fully local",
         ["Abbrechen"] = "Cancel", ["Abbrechen (Esc)"] = "Cancel (Esc)", ["Alle"] = "All", ["Als Stimm-Probe"] = "Use as voice sample",
         ["Assistent"] = "Assistant", ["Aufnehmen"] = "Record", ["Ausgabeordner"] = "Output folder",
         ["Ausgabeordner öffnen"] = "Open output folder", ["Bearbeiten"] = "Edit", ["Bild"] = "Image", ["Bild bearbeiten"] = "Edit image",
@@ -99,7 +98,8 @@ static class Lang
         ["Neu"] = "New", ["Neuer Chat"] = "New chat",
         ["Nimm 5 bis 30 Sekunden einer Stimme auf oder wähle eine Audiodatei. Eine ruhige Aufnahme ohne Musik klingt am ähnlichsten."] =
             "Record 5 to 30 seconds of a voice or choose an audio file. A calm recording without music sounds closest.",
-        ["Nur installierte"] = "Installed only", ["Ohne Grafikkarte"] = "No graphics card", ["Modelltyp"] = "Model type",
+        ["Nur installierte"] = "Installed only", ["Ohne Grafikkarte"] = "No graphics card", ["Modelltyp"] = "Model type", ["WebUI im Netzwerk"] = "WebUI in the network", ["Im Browser öffnen"] = "Open in browser",
+        ["Nutze das Tool im Browser auf Handy, Tablet oder anderen Geräten im selben Netzwerk. Zugang nur mit Zugangscode."] = "Use the tool in the browser on phones, tablets or other devices in the same network. Access only with the access code.",
         ["Nur Modelle, die auf dem Prozessor mit 8 GB RAM laufen. Ist an, wenn keine Grafikkarte erkannt wurde."] = "Only models that run on the CPU with 8 GB RAM. On when no graphics card was found.", ["Öffnen"] = "Open", ["Ohne Inhaltsfilter"] = "No content filter",
         ["Probe anhören"] = "Play sample",
         ["Probier ein Beispiel links aus, wähle etwas im Verlauf oder zieh ein Bild oder eine Audiodatei hierher."] =

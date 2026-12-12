@@ -116,10 +116,6 @@ CATALOG = [
      "desc": "Kleiner Assistent für PCs ohne Grafikkarte und mit 8 GB RAM. Ruft die Werkzeuge zuverlässig auf.",
      "size": 1.2, "vram": 2, "license": "Apache-2.0", "filter": "gefiltert",
      "files": [("unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf", LLM)]},
-    {"id": "lfm25-1.2b-chat", "kinds": ["chat"], "name": "LFM2.5 1.2B", "family": "llm", "engine": "llama", "cpu": True, "ram": 2,
-     "desc": "Winziger, sehr schneller Assistent, gebaut für den Prozessor. Einfachere Songtexte.",
-     "size": 0.7, "vram": 1, "license": "LFM Open License (frei bis 10 Mio. USD Umsatz)", "filter": "gefiltert",
-     "files": [("LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/main/LFM2.5-1.2B-Instruct-Q4_K_M.gguf", LLM)]},
     # ---- audio ----
     {"id": "ace-step-1.5", "kinds": ["music"], "name": "ACE-Step 1.5", "family": "ace", "default": True, "engine": "ace",
      "desc": "Songs mit Gesang in vielen Sprachen oder instrumental, bis 3 Minuten.",
@@ -182,7 +178,6 @@ DESC_EN = {
     "qwen3-4b-chat-abliterated": "The same assistant with refusals removed; also writes texts the original declines.",
     "qwen3-8b-chat": "Larger assistant: better lyrics and ideas, a bit slower.",
     "qwen35-2b-chat": "Small assistant for PCs without a graphics card and with 8 GB RAM. Calls the tools reliably.",
-    "lfm25-1.2b-chat": "Tiny, very fast assistant built for the CPU. Simpler lyrics.",
     "ace-step-1.5-small": "Small version for PCs without a graphics card: songs with vocals or instrumental. "
                           "Without a graphics card a song takes many minutes.",
     "qwen3-tts-0.6b": "Small version for PCs without a graphics card: the same 9 voices and voice cloning, a little less natural.",
@@ -195,8 +190,7 @@ DESC_EN = {
 LICENSE_EN = {"Illustrious (frei, Namensnennung)": "Illustrious (free, attribution)",
               "FLUX.1 dev (nicht kommerziell)": "FLUX.1 dev (non-commercial)",
               "Stability Community (frei bis 1 Mio. USD Umsatz)": "Stability Community (free up to USD 1M revenue)",
-              "MIT / CC (siehe Stimmen)": "MIT / CC (see voices)",
-              "LFM Open License (frei bis 10 Mio. USD Umsatz)": "LFM Open License (free up to USD 10M revenue)"}
+              "MIT / CC (siehe Stimmen)": "MIT / CC (see voices)"}
 
 
 def path(src_dir) -> Path:

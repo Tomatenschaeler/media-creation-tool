@@ -58,7 +58,7 @@ weil Teile in den Arbeitsspeicher ausgelagert werden.
 **Ohne Grafikkarte** (z. B. älterer Laptop mit 8 GB RAM): Musik, Sound-Effekte, Stimmen und der Assistent laufen auch auf dem
 Prozessor. Schalte auf der Seite „Modelle“ den Filter „Ohne Grafikkarte“ ein (ist automatisch an, wenn keine Grafikkarte
 erkannt wird) und installiere die dort gezeigten Modelle, z. B. ACE-Step 1.5 klein, Stable Audio 3 SFX, Qwen3-TTS 0.6B, die
-Piper-Stimmen und Qwen3.5 2B oder LFM2.5 1.2B als Assistent. Rechne mit Minuten statt Sekunden; Bilder und Videos brauchen eine
+Piper-Stimmen und Qwen3.5 2B als Assistent. Rechne mit Minuten statt Sekunden; Bilder und Videos brauchen eine
 Grafikkarte.
 
 ## Rechtliches

@@ -19,7 +19,6 @@
             <Image Source="Assets/app.png" Width="18" Height="18" VerticalAlignment="Center" />
             <TextBlock Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}">
                 <Run Text="Media Creation Tool" FontWeight="SemiBold" />
-                <Run Text="  ·  läuft komplett lokal" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </TextBlock>
         </Grid>
 
@@ -467,6 +466,24 @@
                                 <ComboBoxItem Content="Deutsch" Tag="de" />
                                 <ComboBoxItem Content="English" Tag="en" />
                             </ComboBox>
+                        </Grid>
+                        <Grid Padding="16" CornerRadius="4" ColumnSpacing="16" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                              BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE774;" VerticalAlignment="Top" Margin="0,2,0,0" />
+                            <StackPanel Grid.Column="1" Spacing="4">
+                                <TextBlock Text="WebUI im Netzwerk" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Text="Nutze das Tool im Browser auf Handy, Tablet oder anderen Geräten im selben Netzwerk. Zugang nur mit Zugangscode."
+                                           Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock x:Name="WebUiInfo" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                           Visibility="Collapsed" />
+                                <HyperlinkButton x:Name="WebUiOpen" Content="Im Browser öffnen" Padding="0" Click="WebUiOpen_Click" Visibility="Collapsed" />
+                            </StackPanel>
+                            <ToggleSwitch x:Name="WebUiToggle" Grid.Column="2" VerticalAlignment="Top" Toggled="WebUiToggle_Toggled" />
                         </Grid>
                         <Grid Padding="16" CornerRadius="4" ColumnSpacing="16" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                               BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">

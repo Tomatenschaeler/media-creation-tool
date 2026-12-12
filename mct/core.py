@@ -285,9 +285,9 @@ def music(caption: str, lyrics: str = "[Instrumental]", seconds: int = 60, langu
                                "duration": max(10, min(180, int(seconds))), "vocal_language": language,
                                "inference_steps": 8, "shift": 3.0, "output_format": "mp3",
                                "lm_model": models.file(mid, 0).name, "synth_model": models.file(mid, 2).name}), encoding="utf-8")
-    models = HOME / "models" / "ace"
-    _run([_find(ace, "ace-lm.exe"), "--models", models, "--request", req], 7200)  # writes <stem>0.json; long timeouts for CPU-only PCs
-    _run([_find(ace, "ace-synth.exe"), "--models", models, "--request", f"{stem}0.json"], 7200)
+    mdir = HOME / "models" / "ace"
+    _run([_find(ace, "ace-lm.exe"), "--models", mdir, "--request", req], 7200)  # writes <stem>0.json; long timeouts for CPU-only PCs
+    _run([_find(ace, "ace-synth.exe"), "--models", mdir, "--request", f"{stem}0.json"], 7200)
     for f in (req, Path(f"{stem}0.json")):
         f.unlink(missing_ok=True)
     made = sorted(OUT.glob(f"{stem.name}*.mp3"))

@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Media Creation Tool</title>
+<style>
+:root { --bg:#202020; --card:#2b2b2b; --line:#3a3a3a; --text:#f2f2f2; --sub:#a8a8a8; --acc:#f0a050; --on-acc:#1a1a1a; --bad:#e06c6c; --ok:#6cc56c; }
+@media (prefers-color-scheme: light) { :root { --bg:#f3f3f3; --card:#fff; --line:#ddd; --text:#1a1a1a; --sub:#5f5f5f; --acc:#c46a10; --on-acc:#fff; } }
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); }
+button, input, select, textarea { font: inherit; color: inherit; }
+.app { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+nav { padding: 16px 8px; border-right: 1px solid var(--line); position: sticky; top: 0; height: 100vh; overflow: auto; }
+nav h1 { font-size: 15px; margin: 4px 12px 16px; }
+nav button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 9px 12px; border-radius: 6px; cursor: pointer; }
+nav button:hover { background: var(--card); }
+nav button.on { background: var(--card); box-shadow: inset 3px 0 0 var(--acc); }
+main { padding: 24px 32px; min-width: 0; }
+h2 { margin: 0 0 4px; font-size: 26px; font-weight: 600; }
+.hint { color: var(--sub); margin: 0 0 16px; }
+.cols { display: grid; grid-template-columns: minmax(280px, 420px) 1fr; gap: 24px; align-items: start; }
+.panel, .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+label { display: block; margin: 0 0 12px; color: var(--sub); font-size: 13px; }
+label > input, label > select, label > textarea { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+textarea { min-height: 110px; resize: vertical; }
+input[type=range] { padding: 0; }
+.btn { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px 16px; cursor: pointer; }
+.btn.acc { background: var(--acc); color: var(--on-acc); border-color: var(--acc); font-weight: 600; }
+.btn:disabled { opacity: .5; cursor: default; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 12px; }
+.chip { font-size: 12px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); background: none; cursor: pointer; color: var(--sub); }
+.stage { min-height: 320px; display: grid; place-items: center; text-align: center; color: var(--sub); }
+.stage img, .stage video { max-width: 100%; max-height: 70vh; border-radius: 6px; }
+.stage audio { width: min(520px, 100%); }
+.bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; margin-top: 8px; }
+.bar > i { display: block; height: 100%; background: var(--acc); width: 0; transition: width .3s; }
+.err { color: var(--bad); white-space: pre-wrap; text-align: left; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-top: 24px; }
+.gallery button { aspect-ratio: 1; border: 1px solid var(--line); border-radius: 6px; background: var(--card); overflow: hidden; padding: 0; cursor: pointer; font-size: 12px; color: var(--sub); }
+.gallery img, .gallery video { width: 100%; height: 100%; object-fit: cover; }
+.filters { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.filters label { margin: 0; flex: 1 1 170px; max-width: 260px; }
+.filters label.tog { flex: 0 0 auto; }
+.filters .tog { display: flex; align-items: center; gap: 8px; color: var(--text); min-width: 0; padding-top: 18px; }
+.filters .tog input { width: auto; margin: 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 8px; }
+.card { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; align-items: center; }
+.card .facts { color: var(--sub); font-size: 12px; }
+.tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 4px; background: var(--line); margin-left: 6px; vertical-align: 1px; }
+.tag.acc { background: var(--acc); color: var(--on-acc); }
+.chat { display: grid; grid-template-rows: 1fr auto; height: calc(100vh - 140px); gap: 12px; }
+.msgs { overflow: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 6px; }
+.msg { max-width: 80%; padding: 10px 14px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); white-space: pre-wrap; }
+.msg.me { align-self: flex-end; background: var(--acc); color: var(--on-acc); border-color: var(--acc); }
+.msg.sys { color: var(--sub); font-size: 13px; background: none; border: 0; padding: 0 4px; }
+.msg img, .msg video { max-width: 100%; border-radius: 6px; margin-top: 6px; display: block; }
+.send { display: flex; gap: 8px; }
+.send textarea { flex: 1; min-height: 48px; padding: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
+details summary { cursor: pointer; color: var(--sub); margin-bottom: 12px; }
+@media (max-width: 900px) {
+  .app { grid-template-columns: 1fr; }
+  nav { position: sticky; z-index: 2; height: auto; display: flex; gap: 4px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); background: var(--bg); padding: 8px; }
+  nav h1 { display: none; }
+  nav button { width: auto; white-space: nowrap; }
+  nav button.on { box-shadow: inset 0 -3px 0 var(--acc); }
+  main { padding: 16px; }
+  .cols { grid-template-columns: 1fr; }
+  .chat { height: calc(100vh - 170px); }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav id="nav"><h1>Media Creation Tool</h1></nav>
+  <main id="main"></main>
+</div>
+<script>
+let S = { lang: "de", models: [], voices: [], langs: {}, status: {} }, page = "chat", running = false, chatMsgs = [], recent = [];
+const T = (de, en) => S.lang === "en" ? en : de;
+const $ = (h) => { const d = document.createElement("div"); d.innerHTML = h.trim(); return d.firstChild; };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const api = async (path, opt) => { const r = await fetch(path, opt); if (r.status === 401) location.reload(); return r.json(); };
+const fileUrl = (n) => "/files/" + encodeURIComponent(n);
+const media = (n) => /\.(png|jpe?g|webp)$/i.test(n) ? `<img src="${fileUrl(n)}" alt="">`
+  : /\.(mp4|webm)$/i.test(n) ? `<video src="${fileUrl(n)}" controls loop></video>`
+  : `<audio src="${fileUrl(n)}" controls></audio>`;
+
+const LANG_OPTS = () => [["de", T("Deutsch", "German")], ["en", T("Englisch", "English")], ["fr", T("Französisch", "French")], ["es", T("Spanisch", "Spanish")], ["it", T("Italienisch", "Italian")]];
+const MODES = () => ({
+  image: { tool: "generate_image", title: T("Bild erstellen", "Create image"), hint: T("Beschreibe, was zu sehen sein soll. Englisch klappt am besten.", "Describe what should be visible."), kind: "image",
+    fields: [["prompt", T("Beschreibung", "Description"), "area"], ["model", T("Modell", "Model"), "model", "image"],
+             ["width", T("Breite", "Width"), "number", 1024, true], ["height", T("Höhe", "Height"), "number", 1024, true], ["seed", "Seed (-1 = " + T("zufällig", "random") + ")", "number", -1, true]],
+    ex: ["a cozy wooden cabin in a snowy forest at dusk, warm light in the windows", "studio photo of a vintage film camera on an oak table"] },
+  edit: { tool: "edit_image", title: T("Bild bearbeiten", "Edit image"), hint: T("Wähle oder lade ein Bild und beschreibe die Änderung.", "Choose or upload an image and describe the change."), kind: "edit",
+    fields: [["image_path", T("Bild", "Image"), "file", "image/*"], ["instruction", T("Was soll sich ändern?", "What should change?"), "area"], ["model", T("Modell", "Model"), "model", "edit"]],
+    ex: ["make it a snowy winter scene", "turn it into a watercolor painting"] },
+  video: { tool: "generate_video", title: T("Video erstellen", "Create video"), hint: T("Beschreibe Szene, Bewegung und Kamera.", "Describe scene, motion and camera."), kind: "video",
+    fields: [["prompt", T("Beschreibung", "Description"), "area"], ["seconds", T("Länge (Sekunden)", "Length (seconds)"), "range", 2, false, 1, 5], ["model", T("Modell", "Model"), "model", "video"]],
+    ex: ["a red fox trotting through fresh snow, slow tracking shot"] },
+  music: { tool: "generate_music", title: T("Musik erstellen", "Create music"), hint: T("Stil, Stimmung, Instrumente. Mit Songtext wird gesungen.", "Style, mood, instruments. With lyrics it is sung."), kind: "music",
+    fields: [["caption", T("Stil und Stimmung", "Style and mood"), "area"], ["lyrics", T("Songtext (optional)", "Lyrics (optional)"), "area"],
+             ["seconds", T("Länge (Sekunden)", "Length (seconds)"), "range", 60, false, 10, 180], ["language", T("Gesangssprache", "Vocal language"), "select", "de", true, LANG_OPTS()]],
+    ex: ["warm lo-fi hip hop beat with soft piano", "upbeat german pop song, female vocals"] },
+  sfx: { tool: "generate_sfx", title: T("Sound-Effekt erstellen", "Create sound effect"), hint: T("Beschreibe das Geräusch, am besten auf Englisch.", "Describe the sound."), kind: "sfx",
+    fields: [["prompt", T("Beschreibung", "Description"), "area"], ["seconds", T("Länge (Sekunden)", "Length (seconds)"), "range", 6, false, 1, 30]],
+    ex: ["thunder rolling in the distance with light rain", "heavy wooden door creaking open"] },
+  voice: { tool: "generate_speech", title: T("Stimme", "Voice"), hint: T("Text vorlesen lassen oder eine Stimme aus einer Aufnahme klonen.", "Read text aloud or clone a voice from a recording."), kind: "voice",
+    fields: [["text", "Text", "area"], ["lang", T("Sprache", "Language"), "select", "de", false, Object.keys(S.langs).map(k => [k, S.langs[k]])],
+             ["voice", T("Stimme", "Voice"), "voice"], ["ref_audio", T("Stimme klonen: Aufnahme 5–30 s (optional)", "Clone a voice: 5–30 s recording (optional)"), "file", "audio/*", true],
+             ["ref_text", T("Was in der Aufnahme gesagt wird (optional)", "What is said in the recording (optional)"), "text", "", true]],
+    ex: [] },
+});
+const PAGES = () => [["chat", T("Assistent", "Assistant")], ["image", T("Bild", "Image")], ["edit", T("Bild bearbeiten", "Edit image")], ["video", "Video"],
+  ["music", T("Musik", "Music")], ["sfx", T("Sound-Effekte", "Sound effects")], ["voice", T("Stimme", "Voice")], ["models", T("Modelle", "Models")]];
+
+function renderNav() {
+  const nav = document.getElementById("nav");
+  nav.querySelectorAll("button").forEach(b => b.remove());
+  for (const [id, name] of PAGES()) {
+    const b = $(`<button class="${id === page ? "on" : ""}">${esc(name)}</button>`);
+    b.onclick = () => { page = id; renderNav(); render(); };
+    nav.append(b);
+  }
+}
+
+async function load() {
+  S = await api("/api/status");
+  document.documentElement.lang = S.lang;
+  renderNav(); render();
+}
+
+// ---------- jobs ----------
+async function job(req, onEvent) {
+  running = true;
+  const { id, error } = await api("/api/job", { method: "POST", body: JSON.stringify(req) });
+  if (error) { running = false; return { error }; }
+  let since = 0;
+  for (;;) {
+    await new Promise(r => setTimeout(r, 1000));
+    const j = await api(`/api/job/${id}?since=${since}`);
+    since += j.events.length;
+    j.events.forEach(onEvent || (() => {}));
+    if (j.done) { running = false; return j.result; }
+  }
+}
+
+async function upload(file) {
+  const r = await fetch("/api/upload?name=" + encodeURIComponent(file.name), { method: "POST", body: file });
+  return r.json();
+}
+
+// ---------- generator pages ----------
+function field(f) {
+  const [key, label, type, def, , min, max] = f;
+  if (type === "area") return $(`<label>${esc(label)}<textarea name="${key}"></textarea></label>`);
+  if (type === "text") return $(`<label>${esc(label)}<input name="${key}"></label>`);
+  if (type === "number") return $(`<label>${esc(label)}<input name="${key}" type="number" value="${def}"></label>`);
+  if (type === "range") {
+    const l = $(`<label>${esc(label)}: <b>${def}</b><input name="${key}" type="range" min="${min}" max="${max}" value="${def}"></label>`);
+    l.querySelector("input").oninput = e => l.querySelector("b").textContent = e.target.value;
+    return l;
+  }
+  if (type === "select") return $(`<label>${esc(label)}<select name="${key}">${f[5].map(([v, t]) => `<option value="${v}" ${v === def ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`);
+  if (type === "model") {
+    const ms = S.models.filter(m => m.kinds.includes(def) && m.installed);
+    return $(`<label>${esc(label)}<select name="${key}">${ms.length ? ms.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join("") : `<option value="">${T("Kein Modell installiert", "No model installed")}</option>`}</select></label>`);
+  }
+  if (type === "voice") return $(`<label>${esc(label)}<select name="${key}"></select></label>`);
+  if (type === "file") {
+    const imgs = def.startsWith("image") ? recent.filter(n => /\.(png|jpe?g|webp)$/i.test(n)) : [];
+    const l = $(`<label>${esc(label)}<select name="${key}"><option value="">${T("— keine —", "— none —")}</option>${imgs.map(n => `<option>${esc(n)}</option>`).join("")}</select>
+      <input type="file" accept="${def}" style="margin-top:6px"></label>`);
+    l.querySelector("input").onchange = async e => {
+      const up = await upload(e.target.files[0]);
+      const sel = l.querySelector("select");
+      sel.prepend($(`<option>${esc(up.name)}</option>`)); sel.value = up.name;
+    };
+    return l;
+  }
+}
+
+function fillVoices(form) {
+  const sel = form.querySelector("[name=voice]");
+  if (!sel) return;
+  const lang = form.querySelector("[name=lang]").value;
+  const vs = S.voices.filter(v => v.langs.includes(lang));
+  sel.innerHTML = vs.map(v => `<option value="${esc(v.id)}">${esc(v.name)}${v.gender ? " (" + (v.gender === "f" ? T("weiblich", "female") : T("männlich", "male")) + ")" : ""}</option>`).join("")
+    || `<option value="">${T("Keine Stimme installiert", "No voice installed")}</option>`;
+}
+
+function renderMode(m) {
+  const main = document.getElementById("main");
+  main.innerHTML = "";
+  main.append($(`<div><h2>${esc(m.title)}</h2><p class="hint">${esc(m.hint)}</p></div>`));
+  const cols = $(`<div class="cols"><form class="panel"></form><div><div class="panel stage" id="stage">${T("Das Ergebnis erscheint hier.", "The result appears here.")}</div><div class="gallery" id="gallery"></div></div></div>`);
+  const form = cols.querySelector("form");
+  const have = S.status[m.kind] ?? (m.kind === "voice" ? S.status.voice : true);
+  if (!have) form.append($(`<p class="err">${T("Noch kein Modell installiert. Unter „Modelle“ mit einem Klick installieren.", "No model installed yet. Install one with a click under “Models”.")}</p>`));
+  const adv = $(`<details><summary>${T("Erweitert", "Advanced")}</summary></details>`);
+  for (const f of m.fields) (f[4] === true ? adv : form).append(field(f));
+  if (m.ex.length) {
+    const chips = $(`<div class="chips"></div>`);
+    for (const e of m.ex) { const c = $(`<button type="button" class="chip">${esc(e)}</button>`); c.onclick = () => form.querySelector("textarea").value = e; chips.append(c); }
+    form.querySelector("label").after(chips);
+  }
+  if (adv.children.length > 1) form.append(adv);
+  const go = $(`<button class="btn acc" ${running || !have ? "disabled" : ""}>${T("Erstellen", "Create")}</button>`);
+  form.append(go);
+  main.append(cols);
+  if (form.querySelector("[name=lang]")) { form.querySelector("[name=lang]").onchange = () => fillVoices(form); fillVoices(form); }
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const args = {};
+    for (const el of form.querySelectorAll("[name]")) {
+      if (el.value === "") continue;
+      args[el.name] = el.type === "number" || el.type === "range" ? Number(el.value) : el.value;
+    }
+    const stage = document.getElementById("stage");
+    stage.innerHTML = `<div>${T("Wird erstellt …", "Creating …")}<div class="bar"><i style="width:30%"></i></div></div>`;
+    go.disabled = true;
+    const t0 = Date.now();
+    const r = await job({ type: "run", tool: m.tool, args });
+    go.disabled = false;
+    if (r.error) stage.innerHTML = `<div class="err">${esc(r.error)}</div>`;
+    else { stage.innerHTML = media(r.path) + `<p class="hint">${T("Fertig in", "Done in")} ${Math.round((Date.now() - t0) / 1000)} s · <a href="${fileUrl(r.path)}" download>${T("Herunterladen", "Download")}</a></p>`; loadGallery(); }
+  };
+  loadGallery();
+}
+
+async function loadGallery() {
+  const fs = await api("/api/files");
+  recent = fs.map(f => f.name);
+  const g = document.getElementById("gallery");
+  if (!g) return;
+  g.innerHTML = "";
+  for (const f of fs.slice(0, 60)) {
+    const b = $(`<button title="${esc(f.name)}">${/\.(png|jpe?g|webp)$/i.test(f.name) ? `<img loading="lazy" src="${fileUrl(f.name)}" alt="">` : /\.(mp4|webm)$/i.test(f.name) ? `<video src="${fileUrl(f.name)}#t=0.5" muted></video>` : "♪ " + esc(f.name.split("_")[0])}</button>`);
+    b.onclick = () => document.getElementById("stage").innerHTML = media(f.name) + `<p class="hint"><a href="${fileUrl(f.name)}" download>${T("Herunterladen", "Download")}</a></p>`;
+    g.append(b);
+  }
+}
+
+// ---------- assistant ----------
+const TOOLNAMES = () => ({ generate_image: T("Bild wird erstellt", "Creating image"), edit_image: T("Bild wird bearbeitet", "Editing image"),
+  generate_video: T("Video wird erstellt", "Creating video"), generate_music: T("Musik wird erstellt", "Creating music"),
+  generate_sfx: T("Sound-Effekt wird erstellt", "Creating sound effect"), generate_speech: T("Sprache wird erstellt", "Creating speech"),
+  save_voice: T("Stimme wird gespeichert", "Saving voice") });
+function renderChat() {
+  const main = document.getElementById("main");
+  main.innerHTML = "";
+  main.append($(`<div><h2>${T("Assistent", "Assistant")}</h2><p class="hint">${T("Sag einfach, was du möchtest, z. B. „erstelle einen Gangster-Rap-Song“.", "Just say what you want, e.g. “create a gangster rap song”.")}</p></div>`));
+  const box = $(`<div class="chat"><div class="msgs" id="msgs"></div><form class="send"><textarea placeholder="${T("Nachricht …", "Message …")}"></textarea><button class="btn acc">${T("Senden", "Send")}</button></form></div>`);
+  main.append(box);
+  const msgs = box.querySelector("#msgs"), ta = box.querySelector("textarea");
+  const add = (cls, html) => { msgs.append($(`<div class="msg ${cls}">${html}</div>`)); msgs.scrollTop = msgs.scrollHeight; };
+  for (const m of chatMsgs) if (m.role === "user") add("me", esc(m.content)); else if (m.role === "assistant" && m.content) add("", esc(m.content));
+  if (!S.models.some(m => m.kinds.includes("chat") && m.installed))
+    add("sys", T("Noch kein Assistent installiert: Modelle → Modelltyp „Assistent“.", "No assistant installed yet: Models → model type “Assistant”."));
+  ta.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); box.querySelector("form").requestSubmit(); } };
+  box.querySelector("form").onsubmit = async e => {
+    e.preventDefault();
+    const text = ta.value.trim();
+    if (!text || running) return;
+    ta.value = "";
+    chatMsgs.push({ role: "user", content: text });
+    add("me", esc(text));
+    const status = $(`<div class="msg sys"></div>`); msgs.append(status);
+    const r = await job({ type: "chat", messages: chatMsgs, recent: recent.slice(0, 5).reverse() }, ev => {
+      if (ev.status) status.textContent = ev.status;
+      if (ev.say) add("", esc(ev.say));
+      if (ev.tool && !ev.path) add("sys", "⚙ " + esc(TOOLNAMES()[ev.tool] || ev.tool) + " …");
+      if (ev.path) add("", media(ev.path));
+      if (ev.tool_error) add("sys err", esc(ev.tool_error));
+    });
+    status.remove();
+    if (r.error) add("sys err", esc(r.error)); else chatMsgs.push(...r.messages);
+    loadGallery();
+  };
+}
+
+// ---------- models ----------
+const FILTER = () => ({ offen: T("Ohne Inhaltsfilter", "No content filter"), wenig: T("Wenig gefiltert", "Lightly filtered"), gefiltert: T("Gefiltert", "Filtered") });
+const KINDS = () => ({ chat: T("Assistent", "Assistant"), music: T("Musik", "Music"), sfx: T("Sound-Effekte", "Sound effects"), voice: T("Stimmen", "Voices"), image: T("Bilder", "Images"), edit: T("Bearbeiten", "Edit"), video: "Video" });
+let mf = { kind: "", censor: "", size: 99, installed: false, cpu: null };
+
+function renderModels() {
+  if (mf.cpu === null) mf.cpu = !S.gpu;
+  const main = document.getElementById("main");
+  main.innerHTML = "";
+  main.append($(`<div><h2>${T("Modelle", "Models")}</h2><p class="hint">${T("Installiere Modelle mit einem Klick. Frei auf dem Laufwerk:", "Install models with one click. Free on the drive:")} ${S.free_gb} GB</p></div>`));
+  const opt = (v, t, cur) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${esc(t)}</option>`;
+  const fl = $(`<div class="filters">
+    <label>${T("Modelltyp", "Model type")}<select data-k="kind">${opt("", T("Alle", "All"), mf.kind)}${Object.entries(KINDS()).map(([k, v]) => opt(k, v, mf.kind)).join("")}</select></label>
+    <label>${T("Inhaltsfilter", "Content filter")}<select data-k="censor">${opt("", T("Alle", "All"), mf.censor)}${Object.entries(FILTER()).map(([k, v]) => opt(k, v, mf.censor)).join("")}</select></label>
+    <label>${T("Größe", "Size")}<select data-k="size">${opt(99, T("Alle", "All"), mf.size)}${opt(5, T("Klein (bis 5 GB)", "Small (up to 5 GB)"), mf.size)}${opt(8, T("Bis 8 GB", "Up to 8 GB"), mf.size)}${opt(12, T("Bis 12 GB", "Up to 12 GB"), mf.size)}</select></label>
+    <label class="tog"><input type="checkbox" data-k="installed" ${mf.installed ? "checked" : ""}>${T("Nur installierte", "Installed only")}</label>
+    <label class="tog"><input type="checkbox" data-k="cpu" ${mf.cpu ? "checked" : ""}>${T("Ohne Grafikkarte", "No graphics card")}</label></div>`);
+  fl.querySelectorAll("[data-k]").forEach(el => el.onchange = () => { mf[el.dataset.k] = el.type === "checkbox" ? el.checked : el.value; renderModels(); });
+  main.append(fl);
+  const grid = $(`<div class="grid"></div>`);
+  const shown = S.models.filter(m => (!mf.kind || m.kinds.includes(mf.kind)) && (!mf.censor || m.filter === mf.censor) && m.size <= Number(mf.size)
+    && (!mf.installed || m.installed) && (!mf.cpu || m.cpu));
+  for (const m of shown) {
+    const facts = [m.kinds.map(k => KINDS()[k]).join(" · "), m.size + " GB", m.vram ? T(`ab ${m.vram} GB Grafikspeicher`, `from ${m.vram} GB graphics memory`) : "",
+      m.cpu ? T(`läuft ohne Grafikkarte ab ${m.ram} GB RAM`, `runs without a graphics card from ${m.ram} GB RAM`) : "", T("Lizenz ", "License ") + m.license].filter(Boolean).join(" · ");
+    const c = $(`<div class="card"><div><b>${esc(m.name)}</b>${m.default ? `<span class="tag acc">${T("Empfohlen", "Recommended")}</span>` : ""}${m.filter ? `<span class="tag">${esc(FILTER()[m.filter])}</span>` : ""}${m.installed ? ' <span style="color:var(--ok)">✓</span>' : ""}
+      <div>${esc(m.desc)}</div><div class="facts">${esc(facts)}</div><div class="bar" hidden><i></i></div></div>
+      <button class="btn ${m.installed ? "" : "acc"}" ${running ? "disabled" : ""}>${m.installed ? T("Entfernen", "Remove") : T("Installieren", "Install")}</button></div>`);
+    c.querySelector("button").onclick = async () => {
+      if (m.installed && !confirm(T(`${m.name} entfernen? Die Dateien werden gelöscht.`, `Remove ${m.name}? Its files will be deleted.`))) return;
+      const bar = c.querySelector(".bar"); bar.hidden = m.installed;
+      c.querySelector("button").disabled = true;
+      const r = await job({ type: m.installed ? "remove" : "install", id: m.id }, ev => { if (ev.total) bar.firstChild.style.width = (100 * ev.done / ev.total) + "%"; });
+      if (r.error) alert(r.error);
+      S = await api("/api/status"); renderModels();
+    };
+    grid.append(c);
+  }
+  if (!shown.length) grid.append($(`<p class="hint">${T("Kein Modell passt zu diesen Filtern.", "No model matches these filters.")}</p>`));
+  main.append(grid);
+}
+
+function render() {
+  if (page === "chat") renderChat();
+  else if (page === "models") renderModels();
+  else renderMode(MODES()[page]);
+}
+
+load();
+</script>
+</body>
+</html>

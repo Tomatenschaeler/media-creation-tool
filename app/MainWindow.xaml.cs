@@ -146,6 +146,7 @@ public sealed partial class MainWindow : Window
         ThemeBox.SelectedIndex = settings.GetValueOrDefault("theme", "system") switch { "light" => 1, "dark" => 2, _ => 0 };
         OutPathText.Text = outDir;
         UiLangBox.SelectedIndex = Lang.En ? 1 : 0;
+        if (settings.GetValueOrDefault("webui") == "1") WebUiToggle.IsOn = true;  // starts it
         LegalText.Text = T(
             "Software ohne jede Gewährleistung (MIT-Lizenz). Für alle Inhalte, die du mit diesem Programm erstellst, bist allein du verantwortlich; " +
             "die Entwickler distanzieren sich ausdrücklich von allen von Nutzern erstellten Inhalten. Halte dich an geltendes Recht und an die " +
@@ -162,7 +163,7 @@ public sealed partial class MainWindow : Window
 
         Nav.Loaded += (_, _) => { if (Nav.SettingsItem is NavigationViewItem s) s.Content = T("Einstellungen", "Settings"); };
         Nav.SelectedItem = Nav.MenuItems[0];
-        Closed += (_, _) => StopChatServer();
+        Closed += (_, _) => { StopChatServer(); StopWebUi(); };
         _ = InitAsync();
         var file = Environment.GetCommandLineArgs().Skip(1).FirstOrDefault(File.Exists);
         if (file != null) _ = ShowFileAsync(file);
@@ -1304,6 +1305,68 @@ public sealed partial class MainWindow : Window
     {
         ChatScroll.UpdateLayout();
         ChatScroll.ChangeView(null, ChatScroll.ScrollableHeight, null);
+    }
+
+    // ---------------- WebUI (mct/web.py, same tools in the browser) ----------------
+
+    Process? webUi;
+    string webUrl = "";
+
+    void WebUiToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        SaveSetting("webui", WebUiToggle.IsOn ? "1" : "0");
+        if (WebUiToggle.IsOn) StartWebUi(); else StopWebUi();
+    }
+
+    void StartWebUi()
+    {
+        if (webUi is { HasExited: false }) return;
+        // stdin stays open while the app lives; web.py exits when it closes, so a crashed app leaves no server behind
+        var psi = new ProcessStartInfo(python) { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = home,
+            RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true,
+            ArgumentList = { Path.Combine(home, "mct", "web.py"), "--exit-on-stdin-eof" } };
+        psi.Environment["PYTHONIOENCODING"] = "utf-8";
+        try { webUi = Process.Start(psi)!; }
+        catch (Exception ex) { ShowWebUi(null, ex.Message); return; }
+        var p = webUi;
+        p.ErrorDataReceived += (_, _) => { };
+        p.BeginErrorReadLine();
+        _ = Task.Run(async () =>
+        {
+            var line = await p.StandardOutput.ReadLineAsync();
+            DispatcherQueue.TryEnqueue(() => ShowWebUi(line, null));
+        });
+    }
+
+    void ShowWebUi(string? line, string? error)
+    {
+        WebUiInfo.Visibility = Visibility.Visible;
+        try
+        {
+            var j = JsonDocument.Parse(line ?? throw new Exception(error)).RootElement;
+            webUrl = j.GetProperty("urls")[0].GetString()!;
+            WebUiInfo.Text = T($"Adresse: {webUrl.Split('?')[0]}\nZugangscode: {j.GetProperty("key").GetString()}\nDirekt angemeldet: {webUrl}",
+                               $"Address: {webUrl.Split('?')[0]}\nAccess code: {j.GetProperty("key").GetString()}\nSigned in directly: {webUrl}");
+            WebUiOpen.Visibility = Visibility.Visible;
+        }
+        catch
+        {
+            WebUiInfo.Text = T("Die WebUI konnte nicht starten (ist Port 7860 schon belegt?).", "The WebUI could not start (is port 7860 already in use?).")
+                             + (error != null ? " " + error : "");
+            WebUiOpen.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    void StopWebUi()
+    {
+        try { webUi?.Kill(true); } catch { /* already gone */ }
+        webUi = null;
+        WebUiInfo.Visibility = WebUiOpen.Visibility = Visibility.Collapsed;
+    }
+
+    void WebUiOpen_Click(object sender, RoutedEventArgs e)
+    {
+        if (webUrl.Length > 0) Process.Start(new ProcessStartInfo(webUrl) { UseShellExecute = true });
     }
 
     void StopChatServer()
