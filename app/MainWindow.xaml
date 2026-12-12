@@ -366,6 +366,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <SelectorBar x:Name="KindFilter" SelectionChanged="ModelFilter_Changed" VerticalAlignment="Bottom">
                             <SelectorBarItem Text="Alle" Tag="" IsSelected="True" />
@@ -392,6 +393,8 @@
                             <ComboBoxItem Content="Bis 12 GB" Tag="12" />
                         </ComboBox>
                         <ToggleSwitch x:Name="InstalledFilter" Grid.Column="3" Header="Nur installierte" Toggled="ModelFilter_Changed" />
+                        <ToggleSwitch x:Name="CpuFilter" Grid.Column="4" Header="Ohne Grafikkarte" Toggled="ModelFilter_Changed"
+                                      ToolTipService.ToolTip="Nur Modelle, die auf dem Prozessor mit 8 GB RAM laufen. Ist an, wenn keine Grafikkarte erkannt wurde." />
                     </Grid>
                     <InfoBar x:Name="ModelsInfo" Grid.Row="2" IsOpen="False" IsClosable="True" />
                     <ScrollViewer Grid.Row="3" Padding="0,0,12,24">

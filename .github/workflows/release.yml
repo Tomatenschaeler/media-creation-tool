@@ -25,19 +25,20 @@ jobs:
       - name: Vulkan SDK
         shell: pwsh
         run: choco install vulkan-sdk -y --no-progress
+      # backends as DLLs: Vulkan if the PC has a GPU driver, else the best CPU variant (SSE4.2 and up)
       - name: Build acestep.cpp
         shell: bash
         working-directory: src-ace
         run: |
           export VULKAN_SDK="$(ls -d /c/VulkanSDK/* | tail -1)"
-          cmake -B build -G "Visual Studio 17 2022" -A x64 -DGGML_VULKAN=ON -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          cmake -B build -G "Visual Studio 17 2022" -A x64 -DGGML_VULKAN=ON -DBUILD_SHARED_LIBS=ON -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DGGML_NATIVE=OFF -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
           cmake --build build --config Release -j 4 --target ace-lm ace-synth
       - name: Build qwentts.cpp
         shell: bash
         working-directory: src-tts
         run: |
           export VULKAN_SDK="$(ls -d /c/VulkanSDK/* | tail -1)"
-          cmake -B build -G "Visual Studio 17 2022" -A x64 -DGGML_VULKAN=ON -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          cmake -B build -G "Visual Studio 17 2022" -A x64 -DGGML_VULKAN=ON -DBUILD_SHARED_LIBS=ON -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DGGML_NATIVE=OFF -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
           cmake --build build --config Release -j 4 --target qwen-tts
       - name: Collect binaries and smoke test
         shell: bash
@@ -45,6 +46,7 @@ jobs:
           mkdir -p ace
           cp src-ace/LICENSE ace/LICENSE
           cp src-ace/build/Release/ace-lm.exe src-ace/build/Release/ace-synth.exe src-ace/build/Release/*.dll ace/
+          ls ace/ggml-cpu-*.dll
           out=$(./ace/ace-lm.exe 2>&1 || true); echo "$out" | head -5; echo "$out" | grep -q "Usage"
           mkdir -p tts
           cp src-tts/LICENSE tts/LICENSE

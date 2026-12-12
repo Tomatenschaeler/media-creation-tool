@@ -97,7 +97,7 @@ CATALOG = [
      "files": [("samuelchristlie/Wan2.1-T2V-1.3B-GGUF/resolve/main/Wan2.1-T2V-1.3B-Q6_K.gguf", SD),
                ("Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors", SD), UMT5]},
     # ---- chat assistant (picks the tool and its settings) ----
-    {"id": "qwen3-4b-chat", "kinds": ["chat"], "name": "Qwen3 4B Instruct", "family": "llm", "default": True, "engine": "llama",
+    {"id": "qwen3-4b-chat", "kinds": ["chat"], "name": "Qwen3 4B Instruct", "family": "llm", "default": True, "engine": "llama", "cpu": True, "ram": 6,
      "desc": "Kleiner, schneller Assistent für den Chat. Schreibt Songtexte und Prompts und ruft die Werkzeuge auf. "
              "Dieselbe Datei wie bei Z-Image-Turbo, ist das installiert, lädt nichts nach.",
      "size": 2.5, "vram": 4, "license": "Apache-2.0", "filter": "gefiltert",
@@ -112,13 +112,27 @@ CATALOG = [
      "desc": "Größerer Assistent: bessere Songtexte und Ideen, etwas langsamer.",
      "size": 4.7, "vram": 7, "license": "Apache-2.0", "filter": "gefiltert",
      "files": [("unsloth/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf", LLM)]},
+    {"id": "qwen35-2b-chat", "kinds": ["chat"], "name": "Qwen3.5 2B", "family": "llm", "engine": "llama", "cpu": True, "ram": 4,
+     "desc": "Kleiner Assistent für PCs ohne Grafikkarte und mit 8 GB RAM. Ruft die Werkzeuge zuverlässig auf.",
+     "size": 1.2, "vram": 2, "license": "Apache-2.0", "filter": "gefiltert",
+     "files": [("unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf", LLM)]},
+    {"id": "lfm25-1.2b-chat", "kinds": ["chat"], "name": "LFM2.5 1.2B", "family": "llm", "engine": "llama", "cpu": True, "ram": 2,
+     "desc": "Winziger, sehr schneller Assistent, gebaut für den Prozessor. Einfachere Songtexte.",
+     "size": 0.7, "vram": 1, "license": "LFM Open License (frei bis 10 Mio. USD Umsatz)", "filter": "gefiltert",
+     "files": [("LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/main/LFM2.5-1.2B-Instruct-Q4_K_M.gguf", LLM)]},
     # ---- audio ----
     {"id": "ace-step-1.5", "kinds": ["music"], "name": "ACE-Step 1.5", "family": "ace", "default": True, "engine": "ace",
      "desc": "Songs mit Gesang in vielen Sprachen oder instrumental, bis 3 Minuten.",
      "size": 7.7, "vram": 8, "license": "MIT", "filter": None,
      "files": [(f"Serveurperso/ACE-Step-1.5-GGUF/resolve/main/{f}", ACE) for f in
                ("acestep-5Hz-lm-4B-Q8_0.gguf", "Qwen3-Embedding-0.6B-Q8_0.gguf", "acestep-v15-turbo-Q8_0.gguf", "vae-BF16.gguf")]},
-    {"id": "stable-audio-3-sfx", "kinds": ["sfx"], "name": "Stable Audio 3 Small SFX", "family": "sa3", "default": True, "engine": "sa3",
+    {"id": "ace-step-1.5-small", "kinds": ["music"], "name": "ACE-Step 1.5 klein", "family": "ace", "engine": "ace", "cpu": True, "ram": 6,
+     "desc": "Kleine Fassung für PCs ohne Grafikkarte: Songs mit Gesang oder instrumental. Ohne Grafikkarte dauert ein Song "
+             "viele Minuten.",
+     "size": 3.2, "vram": 4, "license": "MIT", "filter": None,
+     "files": [(f"Serveurperso/ACE-Step-1.5-GGUF/resolve/main/{f}", ACE) for f in
+               ("acestep-5Hz-lm-0.6B-Q8_0.gguf", "Qwen3-Embedding-0.6B-Q8_0.gguf", "acestep-v15-turbo-Q4_K_M.gguf", "vae-BF16.gguf")]},
+    {"id": "stable-audio-3-sfx", "kinds": ["sfx"], "name": "Stable Audio 3 Small SFX", "family": "sa3", "default": True, "engine": "sa3", "cpu": True, "ram": 3,
      "desc": "Geräusche und Sound-Effekte bis 30 Sekunden.",
      "size": 1.0, "vram": 4, "license": "Stability Community (frei bis 1 Mio. USD Umsatz)", "filter": None,
      "files": [(f"thepatch/stable-audio-3-small-sfx-GGUF/resolve/main/{f}", SFX) for f in
@@ -131,11 +145,16 @@ CATALOG = [
      "size": 4.4, "vram": 6, "license": "Apache-2.0", "filter": None,
      "files": [(f"Serveurperso/Qwen3-TTS-GGUF/resolve/main/{f}", TTS) for f in
                ("qwen-talker-1.7b-customvoice-Q8_0.gguf", "qwen-talker-1.7b-base-Q8_0.gguf", "qwen-tokenizer-12hz-Q8_0.gguf")]},
-    {"id": "piper-basic", "kinds": ["voice"], "name": "Piper Thorsten + Ryan", "family": "piper", "default": True,
+    {"id": "qwen3-tts-0.6b", "kinds": ["voice"], "name": "Qwen3-TTS 0.6B", "family": "qwentts", "engine": "tts", "cpu": True, "ram": 4,
+     "desc": "Kleine Fassung für PCs ohne Grafikkarte: dieselben 9 Stimmen und Stimmen-Klonen, etwas weniger natürlich.",
+     "size": 2.1, "vram": 3, "license": "Apache-2.0", "filter": None,
+     "files": [(f"Serveurperso/Qwen3-TTS-GGUF/resolve/main/{f}", TTS) for f in
+               ("qwen-talker-0.6b-customvoice-Q8_0.gguf", "qwen-talker-0.6b-base-Q8_0.gguf", "qwen-tokenizer-12hz-Q8_0.gguf")]},
+    {"id": "piper-basic", "kinds": ["voice"], "name": "Piper Thorsten + Ryan", "family": "piper", "default": True, "cpu": True, "ram": 1,
      "desc": "Schnelle Stimmen in Sekunden: Thorsten (Deutsch) und Ryan (Englisch).",
      "size": 0.25, "vram": 0, "license": "MIT / CC (siehe Stimmen)", "filter": None,
      "files": _piper("de/de_DE/thorsten/high/de_DE-thorsten-high", "en/en_US/ryan/high/en_US-ryan-high")},
-    {"id": "piper-more", "kinds": ["voice"], "name": "Piper Stimmen-Paket", "family": "piper",
+    {"id": "piper-more", "kinds": ["voice"], "name": "Piper Stimmen-Paket", "family": "piper", "cpu": True, "ram": 1,
      "desc": "13 weitere schnelle Stimmen: Deutsch, Englisch, Französisch, Spanisch, Italienisch, weiblich und männlich.",
      "size": 0.75, "vram": 0, "license": "MIT / CC (siehe Stimmen)", "filter": None,
      "files": _piper("de/de_DE/kerstin/low/de_DE-kerstin-low", "de/de_DE/ramona/low/de_DE-ramona-low",
@@ -162,6 +181,11 @@ DESC_EN = {
                      "Same file as Z-Image-Turbo; if that is installed, nothing is downloaded.",
     "qwen3-4b-chat-abliterated": "The same assistant with refusals removed; also writes texts the original declines.",
     "qwen3-8b-chat": "Larger assistant: better lyrics and ideas, a bit slower.",
+    "qwen35-2b-chat": "Small assistant for PCs without a graphics card and with 8 GB RAM. Calls the tools reliably.",
+    "lfm25-1.2b-chat": "Tiny, very fast assistant built for the CPU. Simpler lyrics.",
+    "ace-step-1.5-small": "Small version for PCs without a graphics card: songs with vocals or instrumental. "
+                          "Without a graphics card a song takes many minutes.",
+    "qwen3-tts-0.6b": "Small version for PCs without a graphics card: the same 9 voices and voice cloning, a little less natural.",
     "ace-step-1.5": "Songs with vocals in many languages or instrumental, up to 3 minutes.",
     "stable-audio-3-sfx": "Sounds and sound effects up to 30 seconds.",
     "qwen3-tts": "9 natural voices in 10 languages and voice cloning from a short recording.",
@@ -171,7 +195,8 @@ DESC_EN = {
 LICENSE_EN = {"Illustrious (frei, Namensnennung)": "Illustrious (free, attribution)",
               "FLUX.1 dev (nicht kommerziell)": "FLUX.1 dev (non-commercial)",
               "Stability Community (frei bis 1 Mio. USD Umsatz)": "Stability Community (free up to USD 1M revenue)",
-              "MIT / CC (siehe Stimmen)": "MIT / CC (see voices)"}
+              "MIT / CC (siehe Stimmen)": "MIT / CC (see voices)",
+              "LFM Open License (frei bis 10 Mio. USD Umsatz)": "LFM Open License (free up to USD 10M revenue)"}
 
 
 def path(src_dir) -> Path:
@@ -202,6 +227,11 @@ def _engine_ok(m) -> bool:
 
 def engine_of(m) -> str:
     return m.get("engine") or ("piper" if m["family"] == "piper" else "sd")
+
+
+def has_gpu() -> bool:
+    """shortcut: a Vulkan loader means a GPU driver is installed; a PC whose GPU driver lacks Vulkan counts as CPU-only."""
+    return (Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "vulkan-1.dll").is_file()
 
 
 def catalog() -> list:

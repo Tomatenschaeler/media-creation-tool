@@ -175,6 +175,7 @@ public sealed partial class MainWindow : Window
             status = await RunCliAsync(["status"], track: false);
             outDir = status.GetProperty("out").GetString() ?? outDir;
             OutPathText.Text = outDir;
+            if (status.TryGetProperty("gpu", out var gpu) && !gpu.GetBoolean()) CpuFilter.IsOn = true;  // no GPU found: show what runs here
             ReloadVoices();
             var st = status.GetProperty("status");
             var names = new Dictionary<string, string> { ["image"] = T("Bilder", "Images"), ["edit"] = T("Bild bearbeiten", "Edit image"),
@@ -839,13 +840,16 @@ public sealed partial class MainWindow : Window
             return (kind == "" || kinds.Contains(kind) || (kind == "audio" && kinds.Any(k => k is "music" or "sfx")))
                 && (censor == "" || filter == censor)
                 && m.GetProperty("size").GetDouble() <= maxSize
-                && (InstalledFilter.IsOn != true || m.GetProperty("installed").GetBoolean());
+                && (InstalledFilter.IsOn != true || m.GetProperty("installed").GetBoolean())
+                && (CpuFilter.IsOn != true || IsCpu(m));
         }).ToList();
         foreach (var m in shown) ModelList.Children.Add(ModelCard(m));
         if (shown.Count == 0)
             ModelList.Children.Add(new TextBlock { Text = T("Kein Modell passt zu diesen Filtern.", "No model matches these filters."), Margin = new Thickness(0, 24, 0, 0),
                 Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
     }
+
+    static bool IsCpu(JsonElement m) => m.TryGetProperty("cpu", out var c) && c.GetBoolean();
 
     FrameworkElement ModelCard(JsonElement m)
     {
@@ -872,7 +876,8 @@ public sealed partial class MainWindow : Window
         if (installed) head.Children.Add(new FontIcon { Glyph = "", FontSize = 14, Foreground = (Brush)res["SystemFillColorSuccessBrush"] });
         var vram = m.GetProperty("vram").GetDouble();
         var facts = string.Join(" · ", KindsOf(m).Select(k => KindNames[k])) + $" · {m.GetProperty("size").GetDouble():0.#} GB"
-                    + (vram > 0 ? T($" · ab {vram:0} GB Grafikspeicher", $" · from {vram:0} GB graphics memory") : T(" · läuft auf dem Prozessor", " · runs on the CPU")) + T(" · Lizenz ", " · License ") + m.GetProperty("license").GetString();
+                    + (vram > 0 ? T($" · ab {vram:0} GB Grafikspeicher", $" · from {vram:0} GB graphics memory") : "")
+                    + (IsCpu(m) ? T($" · läuft ohne Grafikkarte ab {m.GetProperty("ram").GetDouble():0} GB RAM", $" · runs without a graphics card from {m.GetProperty("ram").GetDouble():0} GB RAM") : "") + T(" · Lizenz ", " · License ") + m.GetProperty("license").GetString();
         var info = new StackPanel { Spacing = 4 };
         info.Children.Add(head);
         info.Children.Add(new TextBlock { Text = m.GetProperty("desc").GetString(), TextWrapping = TextWrapping.Wrap });

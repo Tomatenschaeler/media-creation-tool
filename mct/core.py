@@ -69,7 +69,7 @@ def _sd():
     return _find(HOME / "sd", "sd-cli.exe")
 
 
-KIND_DE = {"image": models.t("Bilder", "images"), "edit": models.t("Bildbearbeitung", "image editing"), "video": "Video"}
+KIND_DE = {"image": models.t("Bilder", "images"), "edit": models.t("Bildbearbeitung", "image editing"), "video": "Video", "music": models.t("Musik", "music")}
 
 
 def _pick(kind: str, model: str) -> str:
@@ -157,8 +157,12 @@ LANGS = {"de": "German", "en": "English", "fr": "French", "es": "Spanish", "it":
 VOICES = {"serena": ("Serena", "f", "warm"), "vivian": ("Vivian", "f", "hell"), "ono_anna": ("Anna", "f", "freundlich"),
           "sohee": ("Sohee", "f", "sanft"), "ryan": ("Ryan", "m", "kräftig"), "aiden": ("Aiden", "m", "locker"),
           "uncle_fu": ("Fu", "m", "tief"), "eric": ("Eric", "m", "lebhaft"), "dylan": ("Dylan", "m", "jugendlich")}
-QTTS = ("qwen-talker-1.7b-customvoice-Q8_0.gguf", "qwen-talker-1.7b-base-Q8_0.gguf", "qwen-tokenizer-12hz-Q8_0.gguf")
 _piper = {}
+
+
+def _qtts():
+    """Installed Qwen3-TTS model id (the big one first), or None."""
+    return next((m for m in ("qwen3-tts", "qwen3-tts-0.6b") if models.is_installed(m)), None)
 
 
 def _piper_file(prefix: str):
@@ -168,11 +172,11 @@ def _piper_file(prefix: str):
 def voices() -> list:
     """Installed voices for UIs: Qwen (all languages), Piper (one language, fast) and the user's cloned voices."""
     out = []
-    if models.is_installed("qwen3-tts"):
+    if _qtts():
         out += [{"id": k, "name": n, "gender": g, "style": s, "langs": list(LANGS)} for k, (n, g, s) in VOICES.items()]
     out += [{"id": "piper:" + p, "name": n, "gender": g, "style": "schnell", "langs": [lang]}
             for p, (n, g, lang) in models.PIPER_VOICES.items() if _piper_file(p)]
-    if VOICE_DIR.is_dir() and models.is_installed("qwen3-tts"):
+    if VOICE_DIR.is_dir() and _qtts():
         out += [{"id": "my:" + f.stem, "name": f.stem, "gender": "", "style": "eigene Stimme", "langs": list(LANGS)}
                 for f in sorted(VOICE_DIR.glob("*.wav"))]
     return out
@@ -210,7 +214,10 @@ def speech(text: str, lang: str = "de", voice: str = "ryan", ref_audio: str = ""
         return _piper_speech(text, voice[6:])
     path = _out("speech", "wav")
     tts = _find(HOME / "tts", "qwen-tts.exe")
-    talker_cv, talker_base, codec = (TTS_MODELS / f for f in QTTS)
+    qid = _qtts()
+    if not qid:
+        raise RuntimeError(models.t("Keine Qwen3-TTS-Stimmen installiert (App → Modelle → Stimmen).", "No Qwen3-TTS voices installed (app → Models → Voices)."))
+    talker_cv, talker_base, codec = (models.file(qid, i) for i in range(3))
     cmd = [tts, "--codec", codec, "--lang", LANGS[lang], "-o", path]
     if voice.startswith("my:") and not ref_audio:
         ref_audio, ref_text = str(VOICE_DIR / f"{voice[3:]}.wav"), _read(VOICE_DIR / f"{voice[3:]}.txt")
@@ -232,7 +239,7 @@ def speech(text: str, lang: str = "de", voice: str = "ryan", ref_audio: str = ""
         if not Path(f).is_file():
             raise RuntimeError("Missing model (run install.bat again): " + Path(f).name)
     try:
-        _run(cmd, 1800, stdin=text)
+        _run(cmd, 7200, stdin=text)
     finally:
         for f in path.parent.glob(path.stem + "_ref.*"):
             f.unlink(missing_ok=True)
@@ -265,20 +272,22 @@ def sfx(prompt: str, seconds: int = 6) -> Path:
           "--cond", _find(m, "stable-audio-3-small-sfx-conditioner-v1.0-F32.gguf"),
           "--dit", _find(m, "stable-audio-3-small-sfx-dit-0.5B-v1.0-Q8_0.gguf"),
           "--same", _find(m, "stable-audio-3-small-sfx-same-s-v1.0-Q8_0.gguf"),
-          "--duration", max(1, min(30, int(seconds))), "--prompt", prompt, "--out", path], 600)
+          "--duration", max(1, min(30, int(seconds))), "--prompt", prompt, "--out", path], 3600)
     return path
 
 
-def music(caption: str, lyrics: str = "[Instrumental]", seconds: int = 60, language: str = "de") -> Path:
+def music(caption: str, lyrics: str = "[Instrumental]", seconds: int = 60, language: str = "de", model: str = "") -> Path:
     ace = HOME / "ace"
+    mid = _pick("music", model)
     stem = _out("music", "json").with_suffix("")
     req = Path(f"{stem}.json")
     req.write_text(json.dumps({"caption": caption, "lyrics": lyrics or "[Instrumental]",
                                "duration": max(10, min(180, int(seconds))), "vocal_language": language,
-                               "inference_steps": 8, "shift": 3.0, "output_format": "mp3"}), encoding="utf-8")
+                               "inference_steps": 8, "shift": 3.0, "output_format": "mp3",
+                               "lm_model": models.file(mid, 0).name, "synth_model": models.file(mid, 2).name}), encoding="utf-8")
     models = HOME / "models" / "ace"
-    _run([_find(ace, "ace-lm.exe"), "--models", models, "--request", req], 1800)  # writes <stem>0.json
-    _run([_find(ace, "ace-synth.exe"), "--models", models, "--request", f"{stem}0.json"], 1800)
+    _run([_find(ace, "ace-lm.exe"), "--models", models, "--request", req], 7200)  # writes <stem>0.json; long timeouts for CPU-only PCs
+    _run([_find(ace, "ace-synth.exe"), "--models", models, "--request", f"{stem}0.json"], 7200)
     for f in (req, Path(f"{stem}0.json")):
         f.unlink(missing_ok=True)
     made = sorted(OUT.glob(f"{stem.name}*.mp3"))
@@ -290,6 +299,6 @@ def music(caption: str, lyrics: str = "[Instrumental]", seconds: int = 60, langu
 def doctor() -> dict:
     """What can be made right now (any installed model per kind)."""
     have = {k: bool(models.installed(k)) for k in ("image", "edit", "video", "sfx", "music")}
-    speech, voices_ = any(_piper_file(p) for p in models.PIPER_VOICES), models.is_installed("qwen3-tts")
+    speech, voices_ = any(_piper_file(p) for p in models.PIPER_VOICES), bool(_qtts())
     return {"home": str(HOME), **have, "image_fast": models.is_installed("z-image-turbo"),
             "speech": speech, "voices": voices_, "voice": speech or voices_}

@@ -25,7 +25,7 @@ def main(argv):
     try:
         if argv[:1] == ["status"]:
             res = {"status": core.doctor(), "voices": core.voices(), "langs": core.LANGS, "out": str(core.OUT),
-                   "models": models.catalog(), "free_gb": round(shutil.disk_usage(core.HOME).free / 1e9, 1)}
+                   "models": models.catalog(), "gpu": models.has_gpu(), "free_gb": round(shutil.disk_usage(core.HOME).free / 1e9, 1)}
         elif argv[:1] == ["run"] and len(argv) == 3:
             chat.stop_server()  # the assistant's LLM would otherwise hold GPU memory the generator needs
             args = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
