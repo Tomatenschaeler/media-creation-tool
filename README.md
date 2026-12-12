@@ -1,57 +1,64 @@
 # Media Creation Tool
 
-Bilder, Videos, Musik, Sound-Effekte und Sprache komplett lokal auf dem eigenen Windows-PC erzeugen.
-Du nutzt es als native Windows-App (WinUI 3) oder direkt im Chat von Claude, LM Studio und anderen MCP-Clients.
-Es braucht keine Cloud und kein Konto, und das Tool selbst filtert keine Inhalte.
+**English** · [Deutsch](README.de.md)
 
-**Die App:**
-- **Assistent:** Schreib einfach, was du willst, z. B. „erstelle einen Gangster-Rap-Song“. Ein kleines lokales Sprachmodell wählt das passende Werkzeug und alle Einstellungen (Songtext, Stil, Länge, Prompt, Bildformat, Stimme) und erstellt es. Jede Karte zeigt die gewählten Einstellungen; „Im Formular anpassen“ übernimmt sie zum Feinschliff. Läuft eingebaut (llama.cpp, Qwen3 4B/8B, auch eine Variante ohne Ablehnungen) oder über LM Studio bzw. Ollama.
-- **Erstellen:** Links beschreibst du, was entstehen soll, in der Mitte erscheint das Ergebnis. Bilder lassen sich zoomen, Videos und Audio laufen im eingebauten Player.
-- **Verlauf:** Unten liegt ein Filmstreifen mit allem, was bisher entstanden ist.
-- **Import und Export:**
-  - Eigene Bilder importierst du per Knopf oder Drag & Drop und bearbeitest sie dann.
-  - Fertige Dateien exportierst du an einen beliebigen Ort.
-- **Darstellung:** Hell, dunkel oder wie Windows eingestellt.
+Create images, videos, music, sound effects and speech fully locally on your own Windows PC.
+Use it as a native Windows app (WinUI 3) or directly in the chat of Claude, LM Studio and other MCP clients.
+No cloud, no account, no telemetry: nothing leaves your PC except the model downloads you start yourself.
 
-| Was | Modell | Slash-Befehl |
+> **Disclaimer:** You alone are responsible for everything you create with this tool. The developers expressly
+> disassociate themselves from all user-generated content. See [Terms of use](TERMS.md).
+
+**The app:**
+- **Assistant:** Just type what you want, e.g. "create a gangster rap song". A small local language model picks the right tool and all settings (lyrics, style, length, prompt, image format, voice) and creates it. Each card shows the chosen settings; "Adjust in form" takes them over for fine-tuning. Runs built in (llama.cpp, Qwen3 4B/8B) or through LM Studio or Ollama.
+- **Create:** Describe on the left what you want, the result appears in the middle. Images can be zoomed, videos and audio play in the built-in player.
+- **History:** A filmstrip at the bottom holds everything created so far.
+- **Import and export:** Import your own images by button or drag & drop and edit them; export finished files anywhere.
+- **Appearance:** Light, dark or like Windows. Interface in English or German (Settings).
+
+| What | Model | Slash command |
 | --- | --- | --- |
-| Bild | Qwen Image 2.1, Z-Image-Turbo; optional FLUX.2 klein 4B, Chroma1-HD, FLUX.1 schnell, Juggernaut XL, Illustrious XL | `/generate-image` |
-| Bild bearbeiten | Qwen Image 2.1; optional FLUX.2 klein 4B, FLUX.1 Kontext dev | `/edit-image` |
+| Image | Qwen Image 2.1, Z-Image-Turbo; optional FLUX.2 klein 4B, Chroma1-HD, FLUX.1 schnell, Juggernaut XL, Illustrious XL | `/generate-image` |
+| Edit image | Qwen Image 2.1; optional FLUX.2 klein 4B, FLUX.1 Kontext dev | `/edit-image` |
 | Video | Wan2.2 TI2V 5B; optional Wan2.1 1.3B | `/generate-video` |
-| Musik | ACE-Step 1.5 | `/generate-music` |
-| Sound-Effekt | Stable Audio 3 Small SFX | `/generate-sfx` |
-| Assistent | Qwen3 4B Instruct; optional Qwen3 4B abliterated, Qwen3 8B; oder ein Modell aus LM Studio/Ollama | – |
-| Stimme | Qwen3-TTS: 10 Sprachen, 4 weibliche + 5 männliche Stimmen, Stimme klonen aus 5–30 s Audio; Piper (schnell, de/en, optional 13 weitere Stimmen in 5 Sprachen) | `/generate-speech` |
+| Music | ACE-Step 1.5 | `/generate-music` |
+| Sound effect | Stable Audio 3 Small SFX | `/generate-sfx` |
+| Assistant | Qwen3 4B Instruct; optional Qwen3 4B abliterated, Qwen3 8B; or a model from LM Studio/Ollama | – |
+| Voice | Qwen3-TTS: 10 languages, 4 female + 5 male voices, voice cloning from 5–30 s of audio; Piper (fast, de/en, optional 13 more voices in 5 languages) | `/generate-speech` |
 
-**Modelle in der App:** Unter „Modelle“ installierst und entfernst du alle Modelle mit einem Klick, filterbar nach Bereich, Größe (bis 5/8/12 GB) und Inhaltsfilter: *ohne Inhaltsfilter* (z. B. Chroma1-HD, Illustrious XL), *wenig gefiltert* oder *gefiltert* (z. B. FLUX). Gemeinsame Dateien (VAE, Text-Encoder) werden nur einmal geladen.
+**Models in the app:** Under "Models" you install and remove every model with one click, filterable by area, size (up to 5/8/12 GB) and content filter (*no content filter*, *lightly filtered*, *filtered*). Shared files (VAE, text encoders) are downloaded only once. Each card shows the model's license, which you must follow.
 
-**Stimme klonen:** Nimm in der App unter „Stimme › Stimme klonen“ eine Probe auf oder wähle eine Audiodatei und vergib einen Namen. Danach steht die Stimme bei den anderen Stimmen und spricht alle 10 Sprachen. Klone nur Stimmen, für die du die Erlaubnis hast.
+**Voice cloning:** In the app under "Voice › Clone voice", record a sample or choose an audio file and give it a name. The voice then speaks all 10 languages. **Only clone voices you have the explicit consent of the speaker for.**
 
 ## Installation (Windows 10/11)
 
-1. Zip aus [Releases](../../releases) laden und dorthin entpacken, wo es bleiben soll (z. B. `D:\media-creation-tool`).
-2. `install.bat` doppelklicken und wählen:
-   - **Als normale App:** Verknüpfungen auf Desktop und im Startmenü, Eintrag unter *Einstellungen › Apps* (dort deinstallieren), Claude Desktop, Claude Code und LM Studio werden verbunden.
-   - **Nur dieser Ordner:** Außerhalb des Ordners wird nichts angelegt. Start mit `Media Creation Tool.bat`. Ordner löschen, und alles ist weg.
+1. Download the zip from [Releases](../../releases) – `…-en-…` for English, `…-de-…` for German – and unzip it where it should stay (e.g. `D:\media-creation-tool`).
+2. Double-click `install.bat`, accept the terms and choose:
+   - **As a normal app:** shortcuts on the desktop and in the Start menu, an entry under *Settings › Apps* (uninstall there); Claude Desktop, Claude Code and LM Studio are connected.
+   - **This folder only:** nothing is created outside the folder. Start with `Media Creation Tool.bat`. Delete the folder and everything is gone.
 
-Der Installer lädt keine Modelle. Die wählst du danach in der App unter „Modelle“ (je 0,3–11 GB; die als „Empfohlen“ markierten zusammen ca. 39 GB).
-Alles landet in diesem einen Ordner: Python, Engines, Modelle und Ergebnisse (`out\`). Ein abgebrochener Download geht beim nächsten Klick weiter.
-Andere MCP-Clients (und Claude im Ordner-Modus): `mcp-snippet.json` im Ordner. ChatGPT nimmt nur Remote-MCP-Server und geht deshalb nicht.
-`install.bat` erneut starten wechselt die Art oder aktualisiert.
+The installer downloads no models; you choose them afterwards in the app under "Models" (0.3–11 GB each; the ones marked "Recommended" total about 39 GB).
+Everything stays in this one folder: Python, engines, models and results (`out\`). An interrupted download resumes on the next click.
+Other MCP clients (and Claude in folder mode): `mcp-snippet.json` in the folder. ChatGPT only accepts remote MCP servers and therefore does not work.
+Running `install.bat` again switches the mode or updates.
 
-Entfernen: als App unter *Einstellungen › Apps › Media Creation Tool* oder mit `uninstall.bat`; es fragt, ob auch der Ordner mit Modellen und Ergebnissen gelöscht werden soll.
+Remove: as an app under *Settings › Apps › Media Creation Tool* or with `uninstall.bat`; it asks whether to also delete the folder with models and results.
 
-## Keine Last im Leerlauf
+## No load when idle
 
-Jeder Auftrag startet seine Engine als eigenen Prozess, der sich danach beendet. GPU, VRAM und RAM sind
-sofort wieder frei. Das Sprachmodell des Assistenten gibt die GPU frei, bevor ein Werkzeug läuft, und endet mit der App. Der kleine MCP-Prozess für die Chats beendet sich nach 10 Minuten ohne Anfrage
-(`MCT_IDLE_MIN`, 0 = nie). Mehrere GPUs: `MCT_GPU=<Index>` setzt die Vulkan-Karte.
+Each job starts its engine as a separate process that exits afterwards, so GPU, VRAM and RAM are free again immediately.
+The assistant's language model releases the GPU before a tool runs and ends with the app. The small MCP process for the chats
+exits after 10 minutes without a request (`MCT_IDLE_MIN`, 0 = never). Multiple GPUs: `MCT_GPU=<index>` sets the Vulkan device.
 
 ## Hardware
 
-Empfohlen: GPU mit 16 GB VRAM (Vulkan: AMD, NVIDIA, Intel) und 32 GB RAM. Weniger geht langsamer,
-weil Teile in den Arbeitsspeicher ausgelagert werden.
+Recommended: GPU with 16 GB VRAM (Vulkan: AMD, NVIDIA, Intel) and 32 GB RAM. Less works more slowly,
+because parts are offloaded to system memory.
 
-## Lizenzen
+## Legal
 
-Code: MIT. Modelle und Engines werden von ihren Originalquellen geladen; die Lizenz steht auf jeder Modellkarte in der App.
+- **License:** The code of this project is released under the [MIT License](LICENSE), **without any warranty**.
+- **Terms of use:** [TERMS.md](TERMS.md) – you are responsible for your content and must follow the law and the model licenses.
+- **Third-party software:** [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Models and most engines are downloaded from their original sources and are not distributed by this project.
+- **Privacy:** The tool collects no data and sends nothing anywhere. Downloads go directly to Hugging Face, GitHub and PyPI.
+- **Trademarks:** All product names belong to their owners. This project is not affiliated with or endorsed by Anthropic, LM Studio, Ollama, Microsoft or any model provider.

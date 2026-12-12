@@ -8,6 +8,14 @@ import hashlib, json, os, shutil, subprocess, urllib.error, urllib.request, zipf
 from pathlib import Path
 
 HOME = Path(os.environ.get("MCT_HOME") or Path(__file__).resolve().parent.parent)
+_LANG = HOME / "lang.txt"  # "en" in the English release, else German
+EN = _LANG.is_file() and _LANG.read_text(encoding="utf-8-sig").strip() == "en"
+
+
+def t(de: str, en: str) -> str:
+    return en if EN else de
+
+
 HF = "https://huggingface.co/"
 SA3_TAG = "v0.2.7"
 SA3_URL = f"https://github.com/betweentwomidnights/sa3.cpp/releases/download/{SA3_TAG}/"
@@ -139,6 +147,31 @@ CATALOG = [
                      "it/it_IT/riccardo/x_low/it_IT-riccardo-x_low")},
 ]
 BY_ID = {m["id"]: m for m in CATALOG}
+DESC_EN = {
+    "qwen-image": "Best quality and very good text in images. Can also edit images. 2–3 minutes per image.",
+    "z-image-turbo": "Very fast (under a minute), photorealistic, good text.",
+    "flux2-klein-4b": "Newest FLUX, small and fast (4 steps). Creates and edits images.",
+    "chroma1-hd": "Open FLUX model without a content filter in training. Versatile, art to photo.",
+    "flux1-schnell": "Proven classic, 4 steps, good composition.",
+    "juggernaut-xl": "Popular SDXL photo model: portraits, people, realism.",
+    "illustrious-xl": "Anime and illustration based on SDXL, without a content filter. Understands Danbooru tags.",
+    "flux1-kontext": "Edits images by instruction and keeps people and style very well.",
+    "wan22-5b": "Best video quality at this size, 832×480. About 5 minutes for 2 seconds.",
+    "wan21-1.3b": "Small, fast video model for drafts. Also runs with little VRAM.",
+    "qwen3-4b-chat": "Small, fast assistant for the chat. Writes lyrics and prompts and calls the tools. "
+                     "Same file as Z-Image-Turbo; if that is installed, nothing is downloaded.",
+    "qwen3-4b-chat-abliterated": "The same assistant with refusals removed; also writes texts the original declines.",
+    "qwen3-8b-chat": "Larger assistant: better lyrics and ideas, a bit slower.",
+    "ace-step-1.5": "Songs with vocals in many languages or instrumental, up to 3 minutes.",
+    "stable-audio-3-sfx": "Sounds and sound effects up to 30 seconds.",
+    "qwen3-tts": "9 natural voices in 10 languages and voice cloning from a short recording.",
+    "piper-basic": "Fast voices in seconds: Thorsten (German) and Ryan (English).",
+    "piper-more": "13 more fast voices: German, English, French, Spanish, Italian, female and male.",
+}
+LICENSE_EN = {"Illustrious (frei, Namensnennung)": "Illustrious (free, attribution)",
+              "FLUX.1 dev (nicht kommerziell)": "FLUX.1 dev (non-commercial)",
+              "Stability Community (frei bis 1 Mio. USD Umsatz)": "Stability Community (free up to USD 1M revenue)",
+              "MIT / CC (siehe Stimmen)": "MIT / CC (see voices)"}
 
 
 def path(src_dir) -> Path:
@@ -175,7 +208,8 @@ def catalog() -> list:
     """For UIs: catalog entries without download paths, plus installed state and downloaded bytes."""
     out = []
     for m in CATALOG:
-        out.append({k: v for k, v in m.items() if k != "files"} | {"installed": is_installed(m["id"])})
+        out.append({k: v for k, v in m.items() if k != "files"} | {"installed": is_installed(m["id"])}
+                   | ({"desc": DESC_EN[m["id"]], "license": LICENSE_EN.get(m["license"], m["license"])} if EN else {}))
     return out
 
 
@@ -191,7 +225,7 @@ except ImportError as e:  # seen on some PCs (broken/blocked OpenSSL DLL): fall 
 def _curl(*args) -> bytes:
     p = subprocess.run(["curl.exe", "-fL", "--retry", "3", "-A", "media-creation-tool", *args], stdout=subprocess.PIPE)
     if p.returncode:
-        raise RuntimeError(f"Download fehlgeschlagen (curl {p.returncode}): {args[-1]}")
+        raise RuntimeError(t(f"Download fehlgeschlagen (curl {p.returncode}): {args[-1]}", f"Download failed (curl {p.returncode}): {args[-1]}"))
     return p.stdout
 
 
@@ -243,7 +277,7 @@ def need_space(dest: Path, nbytes: int):
     """Clear message instead of "[Errno 28] No space left on device"."""
     free = shutil.disk_usage(dest.parent).free
     if nbytes > free - (200 << 20):
-        raise RuntimeError(f"Zu wenig Speicherplatz auf Laufwerk {dest.anchor}: {dest.name} braucht {nbytes / 1e9:.1f} GB, "
+        raise RuntimeError(t(f"Zu wenig Speicherplatz auf Laufwerk {dest.anchor}: {dest.name} braucht {nbytes / 1e9:.1f} GB, ", f"Not enough space on drive {dest.anchor}: {dest.name} needs {nbytes / 1e9:.1f} GB, ") + 
                            f"frei sind {free / 1e9:.1f} GB. Bitte Platz schaffen und erneut starten, der Download macht "
                            f"dann weiter.")
 
@@ -307,7 +341,7 @@ def install(model_id: str, report=None):
     elif eng == "llama":
         install_llama(report)
     elif eng in ("ace", "tts") and not _engine_ok(m):
-        raise RuntimeError(f"Die Engine für {m['name']} fehlt in diesem Paket. Bitte das Release-Zip neu entpacken.")
+        raise RuntimeError(t(f"Die Engine für {m['name']} fehlt in diesem Paket. Bitte das Release-Zip neu entpacken.", f"The engine for {m['name']} is missing from this package. Please unzip the release zip again."))
     for src, d in m["files"]:
         download(HF + src, HOME / d / src.rsplit("/", 1)[-1], report)
 

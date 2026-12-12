@@ -80,7 +80,7 @@ def start_server(model_id: str):
     stop_server()
     exe = next((models.HOME / "llama").rglob("llama-server.exe"), None)
     if not exe or not models.is_installed(model_id):
-        raise RuntimeError("Kein Chat-Modell installiert (App → Modelle → Chat).")
+        raise RuntimeError(models.t("Kein Chat-Modell installiert (App → Modelle → Assistent).", "No chat model installed (app → Models → Assistant)."))
     env = dict(os.environ, GGML_VK_VISIBLE_DEVICES=os.environ.get("MCT_GPU") or "0")
     # all std handles to DEVNULL: the server outlives this process and must not hold the app's stdout pipe open
     p = subprocess.Popen([str(exe), "-m", str(models.file(model_id, 0)), "--alias", model_id, "--jinja", "-c", "16384",
@@ -90,11 +90,11 @@ def start_server(model_id: str):
     PID.write_text(str(p.pid))
     for _ in range(240):
         if p.poll() is not None:
-            raise RuntimeError("Der Chat-Server ist abgestürzt (zu wenig Grafikspeicher?).")
+            raise RuntimeError(models.t("Der Chat-Server ist abgestürzt (zu wenig Grafikspeicher?).", "The chat server crashed (not enough graphics memory?)."))
         if _up(BASE["builtin"]) == [model_id]:
             return
         time.sleep(0.5)
-    raise RuntimeError("Der Chat-Server startet nicht.")
+    raise RuntimeError(models.t("Der Chat-Server startet nicht.", "The chat server does not start."))
 
 
 # ---------- one chat turn ----------
@@ -137,21 +137,21 @@ def turn(history: list, provider="builtin", model="", recent=(), emit=print) -> 
     if provider == "builtin":
         model = model if model in models.installed("chat") else next(iter(models.installed("chat")), "")
         if not model:
-            raise RuntimeError("Kein Chat-Modell installiert (App → Modelle → Chat).")
-        emit({"status": "Assistent startet …"})
+            raise RuntimeError(models.t("Kein Chat-Modell installiert (App → Modelle → Assistent).", "No chat model installed (app → Models → Assistant)."))
+        emit({"status": models.t("Assistent startet …", "Assistant starting …")})
         start_server(model)
     elif not model:
         ids = _up(BASE[provider])
         if ids is None:
-            raise RuntimeError(f"{'LM Studio' if provider == 'lmstudio' else 'Ollama'} läuft nicht "
-                               f"({BASE[provider]}). Bitte starten oder in den Einstellungen 'Eingebaut' wählen.")
+            raise RuntimeError(f"{'LM Studio' if provider == 'lmstudio' else 'Ollama'} " + models.t("läuft nicht ", "is not running ") + 
+                               f"({BASE[provider]}). " + models.t("Bitte starten oder 'Eingebaut' wählen.", "Please start it or choose 'Built-in'."))
         model = next((m for m in ids if "embed" not in m.lower()), "")
     system, tools = _system(list(recent))
     body = {"model": model, "messages": [{"role": "system", "content": system}, *history], "tools": tools,
             "temperature": 0.7}
     if provider == "builtin":
         body["chat_template_kwargs"] = {"enable_thinking": False}  # Qwen3 8B: answer directly
-    emit({"status": "Assistent denkt …"})
+    emit({"status": models.t("Assistent denkt …", "Assistant thinking …")})
     msg = _req(BASE[provider] + "/chat/completions", body)["choices"][0]["message"]
     msg = {k: v for k, v in msg.items() if k in ("role", "content", "tool_calls") and v}
     msg.setdefault("content", "")

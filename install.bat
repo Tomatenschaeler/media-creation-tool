@@ -9,7 +9,7 @@ cd /d "%~dp0"
 set "UV_PYTHON_INSTALL_DIR=%~dp0python"
 set "UV_CACHE_DIR=%~dp0.cache\uv"
 if not exist "tools\uv.exe" (
-  echo Lade uv ...
+  echo uv ...
   powershell -NoProfile -Command "$ErrorActionPreference='Stop'; Invoke-WebRequest https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip -OutFile uv.zip; Expand-Archive uv.zip tools -Force; Remove-Item uv.zip" || goto :fail
 )
 if not exist ".venv\Scripts\python.exe" (
@@ -20,6 +20,6 @@ tools\uv.exe pip install --python .venv\Scripts\python.exe --quiet piper-tts || 
 pause
 exit /b %errorlevel%
 :fail
-echo Installation fehlgeschlagen.
+echo Installation fehlgeschlagen / Installation failed.
 pause
 exit /b 1

@@ -11,7 +11,12 @@ if exist ".venv\Scripts\python.exe" (
 )
 echo.
 set "ALL="
-set /p ALL="Auch den Ordner %~dp0 mit allen Modellen und erstellten Dateien loeschen? [j/N] "
+set "L=de"
+if exist lang.txt set /p L=<lang.txt
+set "Q=Auch den Ordner %~dp0 mit allen Modellen und erstellten Dateien loeschen? [j/N] "
+if "%L%"=="en" set "Q=Also delete the folder %~dp0 with all models and created files? [y/N] "
+set /p ALL="%Q%"
+if /i "%ALL%"=="y" set "ALL=j"
 if /i "%ALL%"=="j" (
   cd /d "%TEMP%"
   start "" /min cmd /c "timeout /t 2 >nul & rmdir /s /q "%~dp0""

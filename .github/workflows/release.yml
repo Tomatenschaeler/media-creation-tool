@@ -43,9 +43,11 @@ jobs:
         shell: bash
         run: |
           mkdir -p ace
+          cp src-ace/LICENSE ace/LICENSE
           cp src-ace/build/Release/ace-lm.exe src-ace/build/Release/ace-synth.exe src-ace/build/Release/*.dll ace/
           out=$(./ace/ace-lm.exe 2>&1 || true); echo "$out" | head -5; echo "$out" | grep -q "Usage"
           mkdir -p tts
+          cp src-tts/LICENSE tts/LICENSE
           find src-tts/build -name "qwen-tts.exe" -exec cp {} tts/ \;
           find src-tts/build -path "*Release*" -name "*.dll" -exec cp {} tts/ \;
           ls tts; ./tts/qwen-tts.exe --help 2>&1 | head -20 || true
@@ -62,8 +64,12 @@ jobs:
         run: |
           PKG="media-creation-tool"
           mkdir "$PKG"
-          cp -r mct commands ace tts gui setup.py install.bat uninstall.bat "Media Creation Tool.bat" README.md LICENSE "$PKG/"
-          7z a "$PKG-${GITHUB_REF_NAME:-dev}-windows-x64.zip" "$PKG" >/dev/null
+          cp -r mct commands ace tts gui setup.py install.bat uninstall.bat "Media Creation Tool.bat" README.md README.de.md TERMS.md THIRD_PARTY_NOTICES.md LICENSE "$PKG/"
+          # same package twice; lang.txt sets the language of app, installer and assistant
+          for L in de en; do
+            echo -n "$L" > "$PKG/lang.txt"
+            7z a "$PKG-${GITHUB_REF_NAME:-dev}-$L-windows-x64.zip" "$PKG" >/dev/null
+          done
       - uses: actions/upload-artifact@v4
         with: { name: windows-x64, path: "media-creation-tool-*.zip" }
       - uses: actions/upload-artifact@v4

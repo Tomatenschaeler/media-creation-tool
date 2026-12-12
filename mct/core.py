@@ -69,7 +69,7 @@ def _sd():
     return _find(HOME / "sd", "sd-cli.exe")
 
 
-KIND_DE = {"image": "Bilder", "edit": "Bildbearbeitung", "video": "Video"}
+KIND_DE = {"image": models.t("Bilder", "images"), "edit": models.t("Bildbearbeitung", "image editing"), "video": "Video"}
 
 
 def _pick(kind: str, model: str) -> str:
@@ -80,11 +80,11 @@ def _pick(kind: str, model: str) -> str:
             raise ValueError(f"unknown {kind} model: {model}. Known: " + ", ".join(
                 m["id"] for m in models.CATALOG if kind in m["kinds"]))
         if model not in have:
-            raise RuntimeError(f"{models.BY_ID[model]['name']} ist nicht installiert (App → Modelle).")
+            raise RuntimeError(models.t(f"{models.BY_ID[model]['name']} ist nicht installiert (App → Modelle).", f"{models.BY_ID[model]['name']} is not installed (app → Models)."))
         return model
     pick = [m["id"] for m in models.CATALOG if kind in m["kinds"] and m.get("default") and m["id"] in have] + have
     if not pick:
-        raise RuntimeError(f"Kein Modell für {KIND_DE[kind]} installiert (App → Modelle).")
+        raise RuntimeError(models.t(f"Kein Modell für {KIND_DE[kind]} installiert (App → Modelle).", f"No model for {KIND_DE[kind]} installed (app → Models)."))
     return pick[0]
 
 
@@ -182,18 +182,18 @@ def _to_wav24(src: str, dst: Path):
     """Any audio file -> 24 kHz mono WAV, the reference format qwen-tts expects."""
     ff = _ffmpeg()
     if not ff:
-        raise RuntimeError("ffmpeg fehlt (wird für Stimm-Proben gebraucht).")
+        raise RuntimeError(models.t("ffmpeg fehlt (wird für Stimm-Proben gebraucht).", "ffmpeg is missing (needed for voice samples)."))
     p = subprocess.run([ff, "-y", "-i", src, "-ac", "1", "-ar", "24000", "-t", "30", str(dst)], capture_output=True,
                        creationflags=NO_WINDOW)
     if p.returncode or not dst.exists():
-        raise RuntimeError("Audio konnte nicht gelesen werden: " + src)
+        raise RuntimeError(models.t("Audio konnte nicht gelesen werden: ", "Could not read audio: ") + src)
 
 
 def save_voice(name: str, audio_path: str, transcript: str = "") -> str:
     """Store a voice sample so it can be reused as voice 'my:<name>'."""
     name = "".join(c for c in name.strip() if c.isalnum() or c in " -_")[:40].strip()
     if not name:
-        raise ValueError("Bitte einen Namen für die Stimme angeben.")
+        raise ValueError(models.t("Bitte einen Namen für die Stimme angeben.", "Please give the voice a name."))
     VOICE_DIR.mkdir(parents=True, exist_ok=True)
     _to_wav24(audio_path, VOICE_DIR / f"{name}.wav")
     (VOICE_DIR / f"{name}.txt").write_text(transcript.strip(), encoding="utf-8")
@@ -215,7 +215,7 @@ def speech(text: str, lang: str = "de", voice: str = "ryan", ref_audio: str = ""
     if voice.startswith("my:") and not ref_audio:
         ref_audio, ref_text = str(VOICE_DIR / f"{voice[3:]}.wav"), _read(VOICE_DIR / f"{voice[3:]}.txt")
         if not Path(ref_audio).is_file():
-            raise RuntimeError("Gespeicherte Stimme nicht gefunden: " + voice[3:])
+            raise RuntimeError(models.t("Gespeicherte Stimme nicht gefunden: ", "Saved voice not found: ") + voice[3:])
     if ref_audio:
         ref = path.with_name(path.stem + "_ref.wav")
         _to_wav24(ref_audio, ref)
@@ -248,7 +248,7 @@ def _piper_speech(text: str, prefix: str) -> Path:
     if prefix not in _piper:
         f = _piper_file(prefix)
         if prefix not in models.PIPER_VOICES or f is None:
-            raise RuntimeError(f"Schnelle Stimme {prefix} ist nicht installiert (App → Modelle).")
+            raise RuntimeError(models.t(f"Schnelle Stimme {prefix} ist nicht installiert (App → Modelle).", f"Fast voice {prefix} is not installed (app → Models)."))
         _piper[prefix] = PiperVoice.load(str(f))
     path = _out("speech", "wav")
     with wave.open(str(path), "wb") as w:

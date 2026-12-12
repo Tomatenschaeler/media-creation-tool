@@ -17,6 +17,7 @@ public partial class App : Application
     {
         try
         {
+            Lang.Load();
             window = new MainWindow();
             window.Activate();
         }

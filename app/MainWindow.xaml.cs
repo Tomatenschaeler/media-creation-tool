@@ -16,10 +16,11 @@ using Windows.Media.Core;
 using Windows.Media.MediaProperties;
 using Windows.Storage;
 using Windows.Storage.Pickers;
+using static MediaCreationTool.Lang;
 
 namespace MediaCreationTool;
 
-/// <summary>Field of a generic mode form. Advanced fields go into the "Erweitert" expander.</summary>
+/// <summary>Field of a generic mode form. Advanced fields go into the T("Erweitert", "Advanced") expander.</summary>
 record Field(string Key, string Label, string Kind, object Default, double Min = 0, double Max = 0,
              (string Value, string Text)[]? Options = null, bool Advanced = false, string Placeholder = "");
 
@@ -52,55 +53,55 @@ public sealed partial class MainWindow : Window
     static readonly string[] VideoExt = [".mp4", ".webm", ".avi"];
     static readonly string[] AudioExt = [".wav", ".mp3", ".flac", ".ogg", ".m4a"];
     static readonly (string, string)[] SpeechLangs =
-        [("de", "Deutsch"), ("en", "Englisch"), ("fr", "Französisch"), ("es", "Spanisch"), ("it", "Italienisch"),
-         ("pt", "Portugiesisch"), ("ru", "Russisch"), ("ja", "Japanisch"), ("ko", "Koreanisch"), ("zh", "Chinesisch")];
+        [("de", T("Deutsch", "German")), ("en", T("Englisch", "English")), ("fr", T("Französisch", "French")), ("es", T("Spanisch", "Spanish")), ("it", T("Italienisch", "Italian")),
+         ("pt", T("Portugiesisch", "Portuguese")), ("ru", T("Russisch", "Russian")), ("ja", T("Japanisch", "Japanese")), ("ko", T("Koreanisch", "Korean")), ("zh", T("Chinesisch", "Chinese"))];
 
     static readonly Dictionary<string, Mode> Modes = new()
     {
-        ["image"] = new("generate_image", "Bild erstellen", "Beschreibe, was zu sehen sein soll. Englisch klappt am besten, Text im Bild in Anführungszeichen.",
-            "image", "Je nach Modell wenige Sekunden bis 3 Minuten.",
-            [new("prompt", "Beschreibung", "area", "", Placeholder: "z. B. a cozy cabin in a snowy forest at dusk"),
-             new("model", "Modell", "model", "image"),
-             new("width", "Breite", "number", 1024, 256, 2048, Advanced: true),
-             new("height", "Höhe", "number", 1024, 256, 2048, Advanced: true),
-             new("seed", "Seed (-1 = zufällig)", "number", -1, -1, int.MaxValue, Advanced: true)],
+        ["image"] = new("generate_image", T("Bild erstellen", "Create image"), T("Beschreibe, was zu sehen sein soll. Englisch klappt am besten, Text im Bild in Anführungszeichen.", "Describe what should be visible. Text inside the image goes in quotes."),
+            "image", T("Je nach Modell wenige Sekunden bis 3 Minuten.", "A few seconds to 3 minutes, depending on the model."),
+            [new("prompt", T("Beschreibung", "Description"), "area", "", Placeholder: "z. B. a cozy cabin in a snowy forest at dusk"),
+             new("model", T("Modell", "Model"), "model", "image"),
+             new("width", T("Breite", "Width"), "number", 1024, 256, 2048, Advanced: true),
+             new("height", T("Höhe", "Height"), "number", 1024, 256, 2048, Advanced: true),
+             new("seed", T("Seed (-1 = zufällig)", "Seed (-1 = random)"), "number", -1, -1, int.MaxValue, Advanced: true)],
             ["a cozy wooden cabin in a snowy forest at dusk, warm light in the windows",
              "studio photo of a vintage film camera on an oak table, soft window light",
              "colorful festival poster with the text \"SOMMERFEST\" in bold letters"]),
-        ["edit"] = new("edit_image", "Bild bearbeiten", "Wähle ein Bild und beschreibe die Änderung. Eigene Bilder kannst du importieren oder hierher ziehen.",
-            "edit", "Dauert je nach Modell 1–3 Minuten.",
-            [new("image_path", "Bild", "image", ""),
-             new("instruction", "Was soll sich ändern?", "area", "", Placeholder: "z. B. make it winter with snow"),
-             new("model", "Modell", "model", "edit"),
-             new("seed", "Seed (-1 = zufällig)", "number", -1, -1, int.MaxValue, Advanced: true)],
+        ["edit"] = new("edit_image", T("Bild bearbeiten", "Edit image"), T("Wähle ein Bild und beschreibe die Änderung. Eigene Bilder kannst du importieren oder hierher ziehen.", "Choose an image and describe the change. You can import your own images or drop them here."),
+            "edit", T("Dauert je nach Modell 1–3 Minuten.", "Takes 1–3 minutes depending on the model."),
+            [new("image_path", T("Bild", "Image"), "image", ""),
+             new("instruction", T("Was soll sich ändern?", "What should change?"), "area", "", Placeholder: "z. B. make it winter with snow"),
+             new("model", T("Modell", "Model"), "model", "edit"),
+             new("seed", T("Seed (-1 = zufällig)", "Seed (-1 = random)"), "number", -1, -1, int.MaxValue, Advanced: true)],
             ["make it a snowy winter scene", "replace the background with a sunny beach", "turn it into a watercolor painting"]),
-        ["video"] = new("generate_video", "Video erstellen", "Beschreibe Szene, Bewegung und Kamera. Kurze Clips gelingen am besten.",
-            "video", "2 Sekunden dauern etwa 5 Minuten.",
-            [new("prompt", "Beschreibung", "area", "", Placeholder: "z. B. a red fox trotting through fresh snow, slow tracking shot"),
-             new("seconds", "Länge (Sekunden)", "slider", 2.0, 1, 5),
-             new("model", "Modell", "model", "video"),
-             new("width", "Breite", "number", 832, 256, 1280, Advanced: true),
-             new("height", "Höhe", "number", 480, 256, 1280, Advanced: true),
-             new("seed", "Seed (-1 = zufällig)", "number", -1, -1, int.MaxValue, Advanced: true)],
+        ["video"] = new("generate_video", T("Video erstellen", "Create video"), T("Beschreibe Szene, Bewegung und Kamera. Kurze Clips gelingen am besten.", "Describe scene, motion and camera. Short clips work best."),
+            "video", T("2 Sekunden dauern etwa 5 Minuten.", "2 seconds take about 5 minutes."),
+            [new("prompt", T("Beschreibung", "Description"), "area", "", Placeholder: "z. B. a red fox trotting through fresh snow, slow tracking shot"),
+             new("seconds", T("Länge (Sekunden)", "Length (seconds)"), "slider", 2.0, 1, 5),
+             new("model", T("Modell", "Model"), "model", "video"),
+             new("width", T("Breite", "Width"), "number", 832, 256, 1280, Advanced: true),
+             new("height", T("Höhe", "Height"), "number", 480, 256, 1280, Advanced: true),
+             new("seed", T("Seed (-1 = zufällig)", "Seed (-1 = random)"), "number", -1, -1, int.MaxValue, Advanced: true)],
             ["a red fox trotting through fresh snow, slow tracking shot, golden hour",
              "waves crashing on black volcanic rocks, drone shot circling slowly",
              "steam rising from a cup of coffee on a rainy window sill, close-up"]),
-        ["music"] = new("generate_music", "Musik erstellen", "Beschreibe Stil, Stimmung und Instrumente. Mit Songtext wird gesungen, ohne bleibt es instrumental.",
-            "music", "Eine Minute Musik dauert etwa 1–2 Minuten.",
+        ["music"] = new("generate_music", T("Musik erstellen", "Create music"), T("Beschreibe Stil, Stimmung und Instrumente. Mit Songtext wird gesungen, ohne bleibt es instrumental.", "Describe style, mood and instruments. With lyrics it is sung, without it stays instrumental."),
+            "music", T("Eine Minute Musik dauert etwa 1–2 Minuten.", "One minute of music takes about 1–2 minutes."),
             [new("caption", "Stil und Stimmung", "area", "", Placeholder: "z. B. upbeat synth pop, female vocals, 120 bpm"),
-             new("lyrics", "Songtext (optional)", "area", "", Placeholder: "[Verse]\n…\n[Chorus]\n…"),
-             new("seconds", "Länge (Sekunden)", "slider", 60.0, 10, 180),
-             new("language", "Gesangssprache", "choice", "de", Options: [("de", "Deutsch"), ("en", "Englisch"), ("fr", "Französisch"), ("es", "Spanisch"), ("it", "Italienisch")], Advanced: true)],
+             new("lyrics", T("Songtext (optional)", "Lyrics (optional)"), "area", "", Placeholder: "[Verse]\n…\n[Chorus]\n…"),
+             new("seconds", T("Länge (Sekunden)", "Length (seconds)"), "slider", 60.0, 10, 180),
+             new("language", T("Gesangssprache", "Vocal language"), "choice", "de", Options: [("de", T("Deutsch", "German")), ("en", T("Englisch", "English")), ("fr", T("Französisch", "French")), ("es", T("Spanisch", "Spanish")), ("it", T("Italienisch", "Italian"))], Advanced: true)],
             ["warm lo-fi hip hop beat with soft piano and vinyl crackle",
              "epic orchestral trailer music, big drums, choir",
              "upbeat german pop song, female vocals, summer feeling"]),
-        ["sfx"] = new("generate_sfx", "Sound-Effekt erstellen", "Beschreibe das Geräusch möglichst konkret, am besten auf Englisch.",
-            "sfx", "Dauert meist unter einer Minute.",
-            [new("prompt", "Beschreibung", "area", "", Placeholder: "z. B. heavy wooden door creaking open"),
-             new("seconds", "Länge (Sekunden)", "slider", 6.0, 1, 30)],
+        ["sfx"] = new("generate_sfx", T("Sound-Effekt erstellen", "Create sound effect"), T("Beschreibe das Geräusch möglichst konkret, am besten auf Englisch.", "Describe the sound as concretely as possible."),
+            "sfx", T("Dauert meist unter einer Minute.", "Usually takes less than a minute."),
+            [new("prompt", T("Beschreibung", "Description"), "area", "", Placeholder: "z. B. heavy wooden door creaking open"),
+             new("seconds", T("Länge (Sekunden)", "Length (seconds)"), "slider", 6.0, 1, 30)],
             ["thunder rolling in the distance with light rain", "heavy wooden door creaking open slowly", "sci-fi laser gun firing three times"]),
-        ["voice"] = new("generate_speech", "Stimme", "Lass Text in 10 Sprachen vorlesen oder klone eine Stimme aus einer kurzen Aufnahme.",
-            "voice", "Dauert etwa 20–60 Sekunden, schnelle Stimmen nur wenige.", [], []),
+        ["voice"] = new("generate_speech", T("Stimme", "Voice"), T("Lass Text in 10 Sprachen vorlesen oder klone eine Stimme aus einer kurzen Aufnahme.", "Have text read aloud in 10 languages or clone a voice from a short recording."),
+            "voice", T("Dauert etwa 20–60 Sekunden, schnelle Stimmen nur wenige.", "Takes about 20–60 seconds, fast voices only a few."), [], []),
     };
 
     readonly string home, python, cli, settingsFile;
@@ -120,7 +121,8 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        home = FindHome();
+        Lang.Translate(Root);
+        home = Lang.Home;
         python = Path.Combine(home, ".venv", "Scripts", "python.exe");
         cli = Path.Combine(home, "mct", "cli.py");
         settingsFile = Path.Combine(home, "settings.json");
@@ -137,28 +139,33 @@ public sealed partial class MainWindow : Window
         VoiceGrid.ItemsSource = voiceItems;
         foreach (var (code, name) in SpeechLangs) LangBox.Items.Add(new ComboBoxItem { Content = name, Tag = code });
         LangBox.SelectedIndex = 0;
-        ticker.Tick += (_, _) => BusyText.Text = $"Läuft seit {(int)(DateTime.Now - started).TotalSeconds} s · {Modes[mode].Duration} Die Engine läuft nur während dieses Auftrags.";
+        ticker.Tick += (_, _) => BusyText.Text = T($"Läuft seit {(int)(DateTime.Now - started).TotalSeconds} s · {Modes[mode].Duration} Die Engine läuft nur während dieses Auftrags.", $"Running for {(int)(DateTime.Now - started).TotalSeconds} s · {Modes[mode].Duration} The engine only runs during this job.");
 
         LoadSettings();
         ApplyTheme(settings.GetValueOrDefault("theme", "system"));
         ThemeBox.SelectedIndex = settings.GetValueOrDefault("theme", "system") switch { "light" => 1, "dark" => 2, _ => 0 };
         OutPathText.Text = outDir;
+        UiLangBox.SelectedIndex = Lang.En ? 1 : 0;
+        LegalText.Text = T(
+            "Software ohne jede Gewährleistung (MIT-Lizenz). Für alle Inhalte, die du mit diesem Programm erstellst, bist allein du verantwortlich; " +
+            "die Entwickler distanzieren sich ausdrücklich von allen von Nutzern erstellten Inhalten. Halte dich an geltendes Recht und an die " +
+            "Lizenzen der Modelle. Verboten sind u. a. rechtswidrige Inhalte, Darstellungen von Minderjährigen in sexuellem Kontext, " +
+            "Inhalte, die Rechte Dritter verletzen, und das Klonen fremder Stimmen ohne Einwilligung. Kennzeichne KI-Inhalte, wo das Gesetz es " +
+            "verlangt (z. B. Deepfakes). Modelle werden von ihren Originalquellen geladen und nicht von uns verbreitet. Alle Marken gehören ihren " +
+            "Inhabern; keine Verbindung zu Anthropic, LM Studio, Ollama oder den Modellanbietern. Details: TERMS.md im Ordner.",
+            "Software without any warranty (MIT license). You alone are responsible for all content you create with this program; " +
+            "the developers expressly disassociate themselves from all user-generated content. Follow applicable law and the model " +
+            "licenses. Prohibited uses include unlawful content, sexual depictions of minors, content that infringes the rights of others, " +
+            "and cloning someone's voice without consent. Label AI content where the law requires it (e.g. deepfakes). Models are " +
+            "downloaded from their original sources and not distributed by us. All trademarks belong to their owners; no affiliation with " +
+            "Anthropic, LM Studio, Ollama or the model providers. Details: TERMS.md in the folder.");
 
-        Nav.Loaded += (_, _) => { if (Nav.SettingsItem is NavigationViewItem s) s.Content = "Einstellungen"; };
+        Nav.Loaded += (_, _) => { if (Nav.SettingsItem is NavigationViewItem s) s.Content = T("Einstellungen", "Settings"); };
         Nav.SelectedItem = Nav.MenuItems[0];
         Closed += (_, _) => StopChatServer();
         _ = InitAsync();
         var file = Environment.GetCommandLineArgs().Skip(1).FirstOrDefault(File.Exists);
         if (file != null) _ = ShowFileAsync(file);
-    }
-
-    static string FindHome()
-    {
-        var env = Environment.GetEnvironmentVariable("MCT_HOME");
-        if (!string.IsNullOrEmpty(env)) return env;
-        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
-            if (File.Exists(Path.Combine(d.FullName, "mct", "cli.py"))) return d.FullName;
-        return AppContext.BaseDirectory;
     }
 
     async Task InitAsync()
@@ -170,15 +177,15 @@ public sealed partial class MainWindow : Window
             OutPathText.Text = outDir;
             ReloadVoices();
             var st = status.GetProperty("status");
-            var names = new Dictionary<string, string> { ["image"] = "Bilder", ["edit"] = "Bild bearbeiten",
-                ["video"] = "Video", ["music"] = "Musik", ["sfx"] = "Sound-Effekte",
-                ["voices"] = "Stimmen und Klonen (Qwen3-TTS)", ["speech"] = "Schnelle Stimmen (Piper)" };
+            var names = new Dictionary<string, string> { ["image"] = T("Bilder", "Images"), ["edit"] = T("Bild bearbeiten", "Edit image"),
+                ["video"] = "Video", ["music"] = T("Musik", "Music"), ["sfx"] = T("Sound-Effekte", "Sound effects"),
+                ["voices"] = T("Stimmen und Klonen (Qwen3-TTS)", "Voices and cloning (Qwen3-TTS)"), ["speech"] = T("Schnelle Stimmen (Piper)", "Fast voices (Piper)") };
             ModelStatus.Text = string.Join("\n", names.Select(n =>
-                $"{(st.TryGetProperty(n.Key, out var v) && v.GetBoolean() ? "✓" : "✗ kein Modell –")} {n.Value}")) + "\nWeitere Modelle installierst du unter Modelle.";
+                $"{(st.TryGetProperty(n.Key, out var v) && v.GetBoolean() ? "✓" : T("✗ kein Modell –", "✗ no model –"))} {n.Value}")) + T("\nWeitere Modelle installierst du unter Modelle.", "\nInstall more models under Models.");
             if (chatOn) ShowChat(); else ShowMode(mode);
             if (!Catalog().Any(m => m.GetProperty("installed").GetBoolean())) OpenModels();  // first start: pick models
         }
-        catch (Exception e) { ShowInfo(InfoBarSeverity.Error, "Backend nicht gefunden", e.Message); }
+        catch (Exception e) { ShowInfo(InfoBarSeverity.Error, T("Backend nicht gefunden", "Backend not found"), e.Message); }
         await ReloadStripAsync();
     }
 
@@ -205,6 +212,12 @@ public sealed partial class MainWindow : Window
         Root.RequestedTheme = theme switch { "light" => ElementTheme.Light, "dark" => ElementTheme.Dark, _ => ElementTheme.Default };
         AppWindow.TitleBar.PreferredTheme = theme switch
         { "light" => TitleBarTheme.Light, "dark" => TitleBarTheme.Dark, _ => TitleBarTheme.UseDefaultAppMode };
+    }
+
+    void UiLangBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (UiLangBox.SelectedItem is not ComboBoxItem { Tag: string l } || l == (Lang.En ? "en" : "de")) return;
+        try { Lang.Save(l); } catch { /* read-only folder: keep the current language */ }  // the card says: after a restart
     }
 
     void ThemeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -239,9 +252,9 @@ public sealed partial class MainWindow : Window
         if (m != "voice") BuildForm(md);
         UpdateGoButton();
         if (status.ValueKind == JsonValueKind.Object && !Installed(md.Need))
-            ShowInfo(InfoBarSeverity.Warning, "Noch kein Modell installiert", "Installiere unter Modelle eins für diesen Bereich.", toModels: true);
+            ShowInfo(InfoBarSeverity.Warning, T("Noch kein Modell installiert", "No model installed yet"), T("Installiere unter Modelle eins für diesen Bereich.", "Install one for this area under Models."), toModels: true);
         else if (m == "voice" && status.ValueKind == JsonValueKind.Object && !Installed("voices"))
-            ShowInfo(InfoBarSeverity.Informational, "Nur schnelle Stimmen", "Für 10 Sprachen, 9 Stimmen und das Klonen installiere Qwen3-TTS unter Modelle.", toModels: true);
+            ShowInfo(InfoBarSeverity.Informational, T("Nur schnelle Stimmen", "Fast voices only"), T("Für 10 Sprachen, 9 Stimmen und das Klonen installiere Qwen3-TTS unter Modelle.", "For 10 languages, 9 voices and cloning, install Qwen3-TTS under Models."), toModels: true);
     }
 
     void BuildForm(Mode md)
@@ -267,7 +280,7 @@ public sealed partial class MainWindow : Window
         if (md.Samples.Length > 0)
         {
             var chips = new StackPanel { Spacing = 4 };
-            chips.Children.Add(new TextBlock { Text = "Beispiele", Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
+            chips.Children.Add(new TextBlock { Text = T("Beispiele", "Examples"), Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
             var mainKey = md.Fields.First(f => f.Kind == "area").Key;
             foreach (var s in md.Samples)
             {
@@ -278,7 +291,7 @@ public sealed partial class MainWindow : Window
             Form.Children.Insert(Math.Min(Form.Children.Count, md.Fields.Count(f => !f.Advanced && f.Kind is "area" or "image")), chips);
         }
         if (advanced.Children.Count > 0)
-            Form.Children.Add(new Expander { Header = "Erweitert", Content = advanced, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch });
+            Form.Children.Add(new Expander { Header = T("Erweitert", "Advanced"), Content = advanced, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch });
     }
 
     static ComboBox MakeCombo(Field f)
@@ -292,8 +305,8 @@ public sealed partial class MainWindow : Window
     FrameworkElement MakeImagePicker(Field f)
     {
         var thumb = new Image { Stretch = Stretch.UniformToFill };
-        var label = new TextBlock { Text = "Noch kein Bild gewählt", TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] };
-        var pick = new Button { Content = "Bild importieren …" };
+        var label = new TextBlock { Text = T("Noch kein Bild gewählt", "No image chosen yet"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] };
+        var pick = new Button { Content = T("Bild importieren …", "Import image …") };
         pick.Click += (_, _) => Import_Click(this, new RoutedEventArgs());
         var box = new Border { Width = 96, Height = 72, CornerRadius = new CornerRadius(4), Background = (Brush)Application.Current.Resources["ControlAltFillColorTertiaryBrush"], Child = thumb };
         var right = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
@@ -336,7 +349,7 @@ public sealed partial class MainWindow : Window
     void UpdateGoButton()
     {
         var cloning = mode == "voice" && CloneTab;
-        GoLabel.Text = cloning ? "Stimme speichern" : mode == "voice" ? "Vorlesen" : "Erstellen";
+        GoLabel.Text = cloning ? T("Stimme speichern", "Save voice") : mode == "voice" ? T("Vorlesen", "Read aloud") : T("Erstellen", "Create");
         GoGlyph.Glyph = cloning ? "" : mode == "voice" ? "" : "";
         GoButton.IsEnabled = job == null && (status.ValueKind != JsonValueKind.Object || Installed(Modes[mode].Need));
     }
@@ -367,7 +380,7 @@ public sealed partial class MainWindow : Window
             voiceItems.Add(new VoiceItem
             {
                 Id = v.GetProperty("id").GetString()!, Name = v.GetProperty("name").GetString()!,
-                Detail = (g == "f" ? "weiblich · " : g == "m" ? "männlich · " : "") + v.GetProperty("style").GetString(),
+                Detail = (g == "f" ? T("weiblich · ", "female · ") : g == "m" ? T("männlich · ", "male · ") : "") + v.GetProperty("style").GetString(),
                 Badge = g == "f" ? female : g == "m" ? male : own,
             });
         }
@@ -387,9 +400,9 @@ public sealed partial class MainWindow : Window
                 await recorder.InitializeAsync(new MediaCaptureInitializationSettings { StreamingCaptureMode = StreamingCaptureMode.Audio });
                 await recorder.StartRecordToStorageFileAsync(MediaEncodingProfile.CreateWav(AudioEncodingQuality.High), file);
                 samplePath = file.Path;
-                RecordLabel.Text = "Aufnahme beenden";
+                RecordLabel.Text = T("Aufnahme beenden", "Stop recording");
                 RecordGlyph.Glyph = "";
-                ShowInfo(InfoBarSeverity.Informational, "Aufnahme läuft", "Sprich ruhig und deutlich, 10 bis 20 Sekunden sind ideal.");
+                ShowInfo(InfoBarSeverity.Informational, T("Aufnahme läuft", "Recording"), T("Sprich ruhig und deutlich, 10 bis 20 Sekunden sind ideal.", "Speak calmly and clearly, 10 to 20 seconds is ideal."));
             }
             else
             {
@@ -397,7 +410,7 @@ public sealed partial class MainWindow : Window
                 recorder.Dispose();
                 recorder = null;
                 RecordButton.IsChecked = false;
-                RecordLabel.Text = "Aufnehmen";
+                RecordLabel.Text = T("Aufnehmen", "Record");
                 RecordGlyph.Glyph = "";
                 Info.IsOpen = false;
                 SetSample(samplePath);
@@ -409,9 +422,9 @@ public sealed partial class MainWindow : Window
             recorder?.Dispose();
             recorder = null;
             RecordButton.IsChecked = false;
-            RecordLabel.Text = "Aufnehmen";
-            ShowInfo(InfoBarSeverity.Error, "Mikrofon nicht verfügbar",
-                "Prüfe unter Windows-Einstellungen › Datenschutz › Mikrofon, ob Desktop-Apps zugreifen dürfen. " + ex.Message);
+            RecordLabel.Text = T("Aufnehmen", "Record");
+            ShowInfo(InfoBarSeverity.Error, T("Mikrofon nicht verfügbar", "Microphone not available"),
+                T("Prüfe unter Windows-Einstellungen › Datenschutz › Mikrofon, ob Desktop-Apps zugreifen dürfen. ", "Check under Windows Settings › Privacy › Microphone that desktop apps have access. ") + ex.Message);
         }
     }
 
@@ -443,14 +456,14 @@ public sealed partial class MainWindow : Window
         Dictionary<string, object> args;
         if (mode == "voice" && CloneTab)
         {
-            if (!File.Exists(samplePath)) { ShowInfo(InfoBarSeverity.Warning, "Keine Probe", "Nimm zuerst eine Probe auf oder wähle eine Audiodatei."); return; }
-            if (string.IsNullOrWhiteSpace(CloneName.Text)) { ShowInfo(InfoBarSeverity.Warning, "Name fehlt", "Gib der Stimme einen Namen."); return; }
+            if (!File.Exists(samplePath)) { ShowInfo(InfoBarSeverity.Warning, T("Keine Probe", "No sample"), T("Nimm zuerst eine Probe auf oder wähle eine Audiodatei.", "Record a sample or choose an audio file first.")); return; }
+            if (string.IsNullOrWhiteSpace(CloneName.Text)) { ShowInfo(InfoBarSeverity.Warning, T("Name fehlt", "Name missing"), T("Gib der Stimme einen Namen.", "Give the voice a name.")); return; }
             tool = "save_voice";
             args = new() { ["name"] = CloneName.Text.Trim(), ["audio_path"] = samplePath, ["transcript"] = CloneTranscript.Text.Trim() };
         }
         else if (mode == "voice")
         {
-            if (string.IsNullOrWhiteSpace(SpeakText.Text)) { ShowInfo(InfoBarSeverity.Warning, "Text fehlt", "Schreib den Text, der gesprochen werden soll."); return; }
+            if (string.IsNullOrWhiteSpace(SpeakText.Text)) { ShowInfo(InfoBarSeverity.Warning, T("Text fehlt", "Text missing"), T("Schreib den Text, der gesprochen werden soll.", "Write the text that should be spoken.")); return; }
             tool = "generate_speech";
             args = new() { ["text"] = SpeakText.Text.Trim(), ["lang"] = (string)((ComboBoxItem)LangBox.SelectedItem).Tag,
                            ["voice"] = (VoiceGrid.SelectedItem as VoiceItem)?.Id ?? "ryan" };
@@ -460,7 +473,7 @@ public sealed partial class MainWindow : Window
             tool = Modes[mode].Tool;
             args = CollectArgs();
             var missing = Modes[mode].Fields.Where(f => !f.Advanced && f.Key != "lyrics" && args[f.Key] is string s && s.Length == 0).Select(f => f.Label).ToList();
-            if (missing.Count > 0) { ShowInfo(InfoBarSeverity.Warning, "Bitte ausfüllen", string.Join(", ", missing)); return; }
+            if (missing.Count > 0) { ShowInfo(InfoBarSeverity.Warning, T("Bitte ausfüllen", "Please fill in"), string.Join(", ", missing)); return; }
         }
 
         var argFile = Path.Combine(Path.GetTempPath(), $"mct_args_{Environment.ProcessId}.json");
@@ -476,17 +489,17 @@ public sealed partial class MainWindow : Window
                 status = await RunCliAsync(["status"], track: false);
                 VoiceTabs.SelectedItem = VoiceTabs.Items[0];
                 ReloadVoices(outPath);
-                ShowInfo(InfoBarSeverity.Success, "Stimme gespeichert", $"„{CloneName.Text.Trim()}“ steht jetzt unter den Stimmen. Schreib einen Text und klick auf Vorlesen.");
+                ShowInfo(InfoBarSeverity.Success, T("Stimme gespeichert", "Voice saved"), T($"„{CloneName.Text.Trim()}“ steht jetzt unter den Stimmen. Schreib einen Text und klick auf Vorlesen.", $"“{CloneName.Text.Trim()}” is now among the voices. Write a text and click Read aloud."));
             }
             else
             {
                 await ReloadStripAsync();
                 await ShowFileAsync(outPath);
-                ShowInfo(InfoBarSeverity.Success, "Fertig", $"Erstellt in {(int)(DateTime.Now - started).TotalSeconds} s.");
+                ShowInfo(InfoBarSeverity.Success, T("Fertig", "Done"), T($"Erstellt in {(int)(DateTime.Now - started).TotalSeconds} s.", $"Created in {(int)(DateTime.Now - started).TotalSeconds} s."));
             }
         }
-        catch (OperationCanceledException) { ShowInfo(InfoBarSeverity.Informational, "Abgebrochen", "Der Auftrag wurde beendet."); }
-        catch (Exception ex) { ShowInfo(InfoBarSeverity.Error, "Das hat nicht geklappt", ex.Message); }
+        catch (OperationCanceledException) { ShowInfo(InfoBarSeverity.Informational, T("Abgebrochen", "Cancelled"), T("Der Auftrag wurde beendet.", "The job was stopped.")); }
+        catch (Exception ex) { ShowInfo(InfoBarSeverity.Error, T("Das hat nicht geklappt", "That did not work"), ex.Message); }
         finally { SetBusy(false); File.Delete(argFile); }
     }
 
@@ -498,7 +511,7 @@ public sealed partial class MainWindow : Window
         GoButton.IsEnabled = !on && GoButton.IsEnabled;
     }
 
-    void ticker_Tick() => BusyText.Text = $"Läuft … {Modes[mode].Duration}";
+    void ticker_Tick() => BusyText.Text = T($"Läuft … {Modes[mode].Duration}", $"Running … {Modes[mode].Duration}");
 
     void Cancel_Click(object sender, RoutedEventArgs e)
     {
@@ -508,7 +521,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Runs mct\cli.py in a hidden process and returns its JSON answer.</summary>
     async Task<JsonElement> RunCliAsync(string[] args, bool track = true)
     {
-        if (!File.Exists(python)) throw new FileNotFoundException("Python-Umgebung fehlt. Bitte install.bat ausführen.", python);
+        if (!File.Exists(python)) throw new FileNotFoundException(T("Python-Umgebung fehlt. Bitte install.bat ausführen.", "Python environment missing. Please run install.bat."), python);
         var psi = new ProcessStartInfo(python) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true,
             RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8, WorkingDirectory = home };
         psi.ArgumentList.Add(cli);
@@ -616,7 +629,7 @@ public sealed partial class MainWindow : Window
         var target = await picker.PickSaveFileAsync();
         if (target == null) return;
         File.Copy(current.Path, target.Path, overwrite: true);
-        ShowInfo(InfoBarSeverity.Success, "Exportiert", target.Path);
+        ShowInfo(InfoBarSeverity.Success, T("Exportiert", "Exported"), target.Path);
     }
 
     void Reveal_Click(object sender, RoutedEventArgs e)
@@ -649,18 +662,18 @@ public sealed partial class MainWindow : Window
                 await ReloadStripAsync();
                 Nav.SelectedItem = Nav.MenuItems.OfType<NavigationViewItem>().First(i => (string)i.Tag == "edit");
                 await ShowFileAsync(dst);
-                ShowInfo(InfoBarSeverity.Success, "Bild importiert", "Beschreibe jetzt die Änderung und klick auf Erstellen.");
+                ShowInfo(InfoBarSeverity.Success, T("Bild importiert", "Image imported"), T("Beschreibe jetzt die Änderung und klick auf Erstellen.", "Now describe the change and click Create."));
             }
             else if (AudioExt.Contains(ext))
             {
                 Nav.SelectedItem = Nav.MenuItems.OfType<NavigationViewItem>().First(i => (string)i.Tag == "voice");
                 VoiceTabs.SelectedItem = VoiceTabs.Items[1];
                 SetSample(path);
-                ShowInfo(InfoBarSeverity.Success, "Audio als Stimm-Probe übernommen", "Gib der Stimme einen Namen und klick auf Stimme speichern.");
+                ShowInfo(InfoBarSeverity.Success, T("Audio als Stimm-Probe übernommen", "Audio taken as voice sample"), T("Gib der Stimme einen Namen und klick auf Stimme speichern.", "Give the voice a name and click Save voice."));
             }
-            else ShowInfo(InfoBarSeverity.Warning, "Dateityp nicht unterstützt", Path.GetFileName(path));
+            else ShowInfo(InfoBarSeverity.Warning, T("Dateityp nicht unterstützt", "File type not supported"), Path.GetFileName(path));
         }
-        catch (Exception ex) { ShowInfo(InfoBarSeverity.Error, "Import fehlgeschlagen", ex.Message); }
+        catch (Exception ex) { ShowInfo(InfoBarSeverity.Error, T("Import fehlgeschlagen", "Import failed"), ex.Message); }
     }
 
     async Task<string> ConvertToPngAsync(string src)
@@ -695,7 +708,7 @@ public sealed partial class MainWindow : Window
         if (e.DataView.Contains(StandardDataFormats.StorageItems))
         {
             e.AcceptedOperation = DataPackageOperation.Copy;
-            e.DragUIOverride.Caption = "Importieren";
+            e.DragUIOverride.Caption = T("Importieren", "Import");
         }
     }
 
@@ -721,8 +734,8 @@ public sealed partial class MainWindow : Window
         all = files.Select(f => old.GetValueOrDefault(f.FullName) ?? new StripItem
         {
             Path = f.FullName, Kind = KindOf(f.Extension.ToLowerInvariant()),
-            Label = f.Name.Split('_')[0] switch { "image" or "img" => "Bild", "edit" => "Bearbeitet", "video" => "Video", "music" => "Musik",
-                "sfx" => "Sound", "speech" => "Stimme", "import" => "Import", "aufnahme" => "Aufnahme", var s => s } + $" · {f.LastWriteTime:dd.MM. HH:mm}",
+            Label = f.Name.Split('_')[0] switch { "image" or "img" => T("Bild", "Image"), "edit" => T("Bearbeitet", "Edited"), "video" => "Video", "music" => T("Musik", "Music"),
+                "sfx" => "Sound", "speech" => T("Stimme", "Voice"), "import" => "Import", "aufnahme" => T("Aufnahme", "Recording"), var s => s } + $" · {f.LastWriteTime:dd.MM. HH:mm}",
         }).ToList();
         ApplyStripFilter();
         foreach (var item in all.Where(i => i.Thumb == null && i.Kind != "audio").Take(60).ToList())
@@ -760,7 +773,7 @@ public sealed partial class MainWindow : Window
         Info.Severity = sev;
         Info.Title = title;
         Info.Message = message;
-        Info.ActionButton = toModels ? MakeLinkButton("Zu den Modellen", OpenModels) : null;
+        Info.ActionButton = toModels ? MakeLinkButton(T("Zu den Modellen", "Go to models"), OpenModels) : null;
         Info.IsOpen = true;
     }
 
@@ -776,12 +789,12 @@ public sealed partial class MainWindow : Window
     // ---------------- models ----------------
 
     static readonly Dictionary<string, string> KindNames = new()
-    { ["image"] = "Bild", ["edit"] = "Bearbeiten", ["video"] = "Video", ["music"] = "Musik", ["sfx"] = "Sound-Effekte", ["voice"] = "Stimmen", ["chat"] = "Assistent" };
+    { ["image"] = T("Bild", "Image"), ["edit"] = T("Bearbeiten", "Edit"), ["video"] = "Video", ["music"] = T("Musik", "Music"), ["sfx"] = T("Sound-Effekte", "Sound effects"), ["voice"] = T("Stimmen", "Voices"), ["chat"] = T("Assistent", "Assistant") };
     static readonly Dictionary<string, (string Text, string Brush)> FilterBadges = new()
     {
-        ["offen"] = ("Ohne Inhaltsfilter", "SystemFillColorCautionBackgroundBrush"),
-        ["wenig"] = ("Wenig gefiltert", "SystemFillColorNeutralBackgroundBrush"),
-        ["gefiltert"] = ("Gefiltert", "SystemFillColorSuccessBackgroundBrush"),
+        ["offen"] = (T("Ohne Inhaltsfilter", "No content filter"), "SystemFillColorCautionBackgroundBrush"),
+        ["wenig"] = (T("Wenig gefiltert", "Lightly filtered"), "SystemFillColorNeutralBackgroundBrush"),
+        ["gefiltert"] = (T("Gefiltert", "Filtered"), "SystemFillColorSuccessBackgroundBrush"),
     };
     string? installing;  // model id being downloaded; one at a time
     Process? installJob;
@@ -798,7 +811,7 @@ public sealed partial class MainWindow : Window
         var c = new ComboBox { Header = f.Label, HorizontalAlignment = HorizontalAlignment.Stretch };
         foreach (var m in Catalog().Where(m => KindsOf(m).Contains(kind) && m.GetProperty("installed").GetBoolean()))
             c.Items.Add(new ComboBoxItem { Content = $"{m.GetProperty("name").GetString()} · {FilterText(m)}", Tag = m.GetProperty("id").GetString() });
-        if (c.Items.Count == 0) { c.Items.Add(new ComboBoxItem { Content = "Kein Modell installiert", Tag = "" }); c.IsEnabled = false; }
+        if (c.Items.Count == 0) { c.Items.Add(new ComboBoxItem { Content = T("Kein Modell installiert", "No model installed"), Tag = "" }); c.IsEnabled = false; }
         var last = settings.GetValueOrDefault("model_" + kind, "");
         c.SelectedItem = c.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == last) ?? c.Items[0];
         c.SelectionChanged += (_, _) => { if (c.SelectedItem is ComboBoxItem { Tag: string id } && id.Length > 0) SaveSetting("model_" + kind, id); };
@@ -815,7 +828,7 @@ public sealed partial class MainWindow : Window
         if (ModelList == null) return;  // filters fire during InitializeComponent
         ModelList.Children.Clear();
         if (status.ValueKind == JsonValueKind.Object && status.TryGetProperty("free_gb", out var free))
-            ModelsHint.Text = $"Installiere weitere Modelle mit einem Klick. Alles läuft lokal. Frei auf dem Laufwerk: {free.GetDouble():0} GB.";
+            ModelsHint.Text = T($"Installiere weitere Modelle mit einem Klick. Alles läuft lokal. Frei auf dem Laufwerk: {free.GetDouble():0} GB.", $"Install more models with one click. Everything runs locally. Free on the drive: {free.GetDouble():0} GB.");
         var kind = (KindFilter.SelectedItem as SelectorBarItem)?.Tag as string ?? "";
         var censor = (CensorFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
         var maxSize = double.Parse((SizeFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "99");
@@ -830,7 +843,7 @@ public sealed partial class MainWindow : Window
         }).ToList();
         foreach (var m in shown) ModelList.Children.Add(ModelCard(m));
         if (shown.Count == 0)
-            ModelList.Children.Add(new TextBlock { Text = "Kein Modell passt zu diesen Filtern.", Margin = new Thickness(0, 24, 0, 0),
+            ModelList.Children.Add(new TextBlock { Text = T("Kein Modell passt zu diesen Filtern.", "No model matches these filters."), Margin = new Thickness(0, 24, 0, 0),
                 Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
     }
 
@@ -850,7 +863,7 @@ public sealed partial class MainWindow : Window
 
         var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         head.Children.Add(new TextBlock { Text = name, Style = (Style)res["BodyStrongTextBlockStyle"], VerticalAlignment = VerticalAlignment.Center });
-        if (m.TryGetProperty("default", out var d) && d.GetBoolean()) head.Children.Add(MakeTag("Empfohlen", "AccentFillColorDefaultBrush", "TextOnAccentFillColorPrimaryBrush"));
+        if (m.TryGetProperty("default", out var d) && d.GetBoolean()) head.Children.Add(MakeTag(T("Empfohlen", "Recommended"), "AccentFillColorDefaultBrush", "TextOnAccentFillColorPrimaryBrush"));
         if (m.GetProperty("filter").ValueKind == JsonValueKind.String)
         {
             var (text, brush) = FilterBadges[m.GetProperty("filter").GetString()!];
@@ -859,7 +872,7 @@ public sealed partial class MainWindow : Window
         if (installed) head.Children.Add(new FontIcon { Glyph = "", FontSize = 14, Foreground = (Brush)res["SystemFillColorSuccessBrush"] });
         var vram = m.GetProperty("vram").GetDouble();
         var facts = string.Join(" · ", KindsOf(m).Select(k => KindNames[k])) + $" · {m.GetProperty("size").GetDouble():0.#} GB"
-                    + (vram > 0 ? $" · ab {vram:0} GB Grafikspeicher" : " · läuft auf dem Prozessor") + $" · Lizenz {m.GetProperty("license").GetString()}";
+                    + (vram > 0 ? T($" · ab {vram:0} GB Grafikspeicher", $" · from {vram:0} GB graphics memory") : T(" · läuft auf dem Prozessor", " · runs on the CPU")) + T(" · Lizenz ", " · License ") + m.GetProperty("license").GetString();
         var info = new StackPanel { Spacing = 4 };
         info.Children.Add(head);
         info.Children.Add(new TextBlock { Text = m.GetProperty("desc").GetString(), TextWrapping = TextWrapping.Wrap });
@@ -871,16 +884,16 @@ public sealed partial class MainWindow : Window
         if (installing == id)
         {
             var bar = new ProgressBar { IsIndeterminate = true, Tag = "progress:" + id };
-            var label = new TextBlock { Text = "Wird geladen …", Style = (Style)res["CaptionTextBlockStyle"], Tag = "label:" + id };
+            var label = new TextBlock { Text = T("Wird geladen …", "Loading …"), Style = (Style)res["CaptionTextBlockStyle"], Tag = "label:" + id };
             actions.Children.Add(label);
             actions.Children.Add(bar);
-            actions.Children.Add(MakeLinkButton("Abbrechen", () => { try { installJob?.Kill(entireProcessTree: true); } catch { } }));
+            actions.Children.Add(MakeLinkButton(T("Abbrechen", "Cancel"), () => { try { installJob?.Kill(entireProcessTree: true); } catch { } }));
         }
         else if (installed)
-            actions.Children.Add(MakeLinkButton("Entfernen", () => _ = RemoveModelAsync(id, name)));
+            actions.Children.Add(MakeLinkButton(T("Entfernen", "Remove"), () => _ = RemoveModelAsync(id, name)));
         else
         {
-            var b = new Button { Content = "Installieren", Style = (Style)res["AccentButtonStyle"], IsEnabled = installing == null, HorizontalAlignment = HorizontalAlignment.Stretch };
+            var b = new Button { Content = T("Installieren", "Install"), Style = (Style)res["AccentButtonStyle"], IsEnabled = installing == null, HorizontalAlignment = HorizontalAlignment.Stretch };
             b.Click += (_, _) => _ = InstallModelAsync(id, name);
             actions.Children.Add(b);
         }
@@ -925,10 +938,10 @@ public sealed partial class MainWindow : Window
             if (last == null) throw new OperationCanceledException();
             using var res = JsonDocument.Parse(last);
             if (res.RootElement.TryGetProperty("error", out var err)) throw new InvalidOperationException(err.GetString());
-            ShowModelsInfo(InfoBarSeverity.Success, $"{name} ist installiert", "Du findest es jetzt bei der Modellwahl.");
+            ShowModelsInfo(InfoBarSeverity.Success, T($"{name} ist installiert", $"{name} is installed"), T("Du findest es jetzt bei der Modellwahl.", "You can now pick it in the model selection."));
         }
-        catch (OperationCanceledException) { ShowModelsInfo(InfoBarSeverity.Informational, "Abgebrochen", "Beim nächsten Klick auf Installieren geht der Download weiter."); }
-        catch (Exception ex) { ShowModelsInfo(InfoBarSeverity.Error, $"{name} konnte nicht installiert werden", ex.Message); }
+        catch (OperationCanceledException) { ShowModelsInfo(InfoBarSeverity.Informational, T("Abgebrochen", "Cancelled"), T("Beim nächsten Klick auf Installieren geht der Download weiter.", "The download resumes the next time you click Install.")); }
+        catch (Exception ex) { ShowModelsInfo(InfoBarSeverity.Error, T($"{name} konnte nicht installiert werden", $"{name} could not be installed"), ex.Message); }
         finally { installing = null; installJob = null; await RefreshStatusAsync(); }
     }
 
@@ -936,13 +949,13 @@ public sealed partial class MainWindow : Window
     {
         var ok = await new ContentDialog
         {
-            XamlRoot = Content.XamlRoot, Title = $"{name} entfernen?", PrimaryButtonText = "Entfernen", CloseButtonText = "Behalten",
+            XamlRoot = Content.XamlRoot, Title = T($"{name} entfernen?", $"Remove {name}?"), PrimaryButtonText = T("Entfernen", "Remove"), CloseButtonText = T("Behalten", "Keep"),
             DefaultButton = ContentDialogButton.Close,
-            Content = "Die Modelldateien werden gelöscht. Dateien, die ein anderes installiertes Modell braucht, bleiben. Du kannst es jederzeit neu installieren.",
+            Content = T("Die Modelldateien werden gelöscht. Dateien, die ein anderes installiertes Modell braucht, bleiben. Du kannst es jederzeit neu installieren.", "The model files are deleted. Files another installed model needs are kept. You can reinstall it at any time."),
         }.ShowAsync();
         if (ok != ContentDialogResult.Primary) return;
-        try { await RunCliAsync(["remove", id], track: false); ShowModelsInfo(InfoBarSeverity.Success, $"{name} entfernt", ""); }
-        catch (Exception ex) { ShowModelsInfo(InfoBarSeverity.Error, "Entfernen fehlgeschlagen", ex.Message); }
+        try { await RunCliAsync(["remove", id], track: false); ShowModelsInfo(InfoBarSeverity.Success, T($"{name} entfernt", $"{name} removed"), ""); }
+        catch (Exception ex) { ShowModelsInfo(InfoBarSeverity.Error, T("Entfernen fehlgeschlagen", "Removing failed"), ex.Message); }
         await RefreshStatusAsync();
     }
 
@@ -970,20 +983,20 @@ public sealed partial class MainWindow : Window
 
     static readonly Dictionary<string, (string Title, string Glyph, string Mode)> ToolInfo = new()
     {
-        ["generate_music"] = ("Song", "", "music"), ["generate_image"] = ("Bild", "", "image"),
-        ["edit_image"] = ("Bildbearbeitung", "", "edit"), ["generate_video"] = ("Video", "", "video"),
-        ["generate_speech"] = ("Sprachaufnahme", "", "voice"), ["generate_sfx"] = ("Sound-Effekt", "", "sfx"),
+        ["generate_music"] = ("Song", "", "music"), ["generate_image"] = (T("Bild", "Image"), "", "image"),
+        ["edit_image"] = (T("Bildbearbeitung", "Image edit"), "", "edit"), ["generate_video"] = ("Video", "", "video"),
+        ["generate_speech"] = (T("Sprachaufnahme", "Speech"), "", "voice"), ["generate_sfx"] = (T("Sound-Effekt", "Sound effect"), "", "sfx"),
     };
     static readonly Dictionary<string, string> ArgNames = new()
     {
-        ["caption"] = "Stil", ["lyrics"] = "Songtext", ["seconds"] = "Länge (s)", ["language"] = "Gesangssprache",
-        ["prompt"] = "Beschreibung", ["width"] = "Breite", ["height"] = "Höhe", ["quality"] = "Qualität",
-        ["instruction"] = "Änderung", ["image_path"] = "Bild", ["text"] = "Text", ["lang"] = "Sprache", ["voice"] = "Stimme",
+        ["caption"] = T("Stil", "Style"), ["lyrics"] = T("Songtext", "Lyrics"), ["seconds"] = T("Länge (s)", "Length (s)"), ["language"] = T("Gesangssprache", "Vocal language"),
+        ["prompt"] = T("Beschreibung", "Description"), ["width"] = T("Breite", "Width"), ["height"] = T("Höhe", "Height"), ["quality"] = T("Qualität", "Quality"),
+        ["instruction"] = T("Änderung", "Change"), ["image_path"] = T("Bild", "Image"), ["text"] = "Text", ["lang"] = T("Sprache", "Language"), ["voice"] = T("Stimme", "Voice"),
     };
     static readonly string[] ChatSamples =
-        ["Erstelle einen Gangster-Rap-Song", "Mal ein Poster für ein Sommerfest am See",
-         "Lies „Herzlich willkommen bei uns!“ mit einer Frauenstimme vor", "Ein Gewitter mit Regen, 10 Sekunden",
-         "Ein kurzes Video von Wellen an einem Felsen"];
+        [T("Erstelle einen Gangster-Rap-Song", "Create a gangster rap song"), T("Mal ein Poster für ein Sommerfest am See", "Paint a poster for a summer festival at the lake"),
+         T("Lies „Herzlich willkommen bei uns!“ mit einer Frauenstimme vor", "Read “Welcome to our place!” aloud with a female voice"), T("Ein Gewitter mit Regen, 10 Sekunden", "A thunderstorm with rain, 10 seconds"),
+         T("Ein kurzes Video von Wellen an einem Felsen", "A short video of waves hitting a rock")];
     readonly List<JsonElement> chatHistory = [];
     readonly List<string> chatRecent = [];
     bool chatOn, chatLoading;
@@ -1036,12 +1049,12 @@ public sealed partial class MainWindow : Window
         chatLoading = false;
         ChatInfo.IsOpen = items.Count == 0 && status.ValueKind == JsonValueKind.Object;
         ChatInfo.Severity = InfoBarSeverity.Warning;
-        ChatInfo.ActionButton = prov == "builtin" ? MakeLinkButton("Zu den Modellen", OpenModels) : MakeLinkButton("Erneut prüfen", () => _ = LoadChatModelsAsync());
+        ChatInfo.ActionButton = prov == "builtin" ? MakeLinkButton(T("Zu den Modellen", "Go to models"), OpenModels) : MakeLinkButton(T("Erneut prüfen", "Check again"), () => _ = LoadChatModelsAsync());
         (ChatInfo.Title, ChatInfo.Message) = prov switch
         {
-            "builtin" => ("Kein Sprachmodell installiert", "Installiere unter Modelle › Assistent zum Beispiel Qwen3 4B Instruct (2,5 GB)."),
-            "lmstudio" => ("LM Studio antwortet nicht", "Starte in LM Studio unter Developer den Server (Port 1234) und lade ein Modell mit Werkzeug-Unterstützung, z. B. Qwen3."),
-            _ => ("Ollama antwortet nicht", "Starte Ollama und lade ein Modell mit Werkzeug-Unterstützung, z. B. mit: ollama pull qwen3:4b"),
+            "builtin" => (T("Kein Sprachmodell installiert", "No language model installed"), T("Installiere unter Modelle › Assistent zum Beispiel Qwen3 4B Instruct (2,5 GB).", "Install for example Qwen3 4B Instruct (2.5 GB) under Models › Assistant.")),
+            "lmstudio" => (T("LM Studio antwortet nicht", "LM Studio is not responding"), T("Starte in LM Studio unter Developer den Server (Port 1234) und lade ein Modell mit Werkzeug-Unterstützung, z. B. Qwen3.", "In LM Studio, start the server under Developer (port 1234) and load a model with tool support, e.g. Qwen3.")),
+            _ => (T("Ollama antwortet nicht", "Ollama is not responding"), T("Starte Ollama und lade ein Modell mit Werkzeug-Unterstützung, z. B. mit: ollama pull qwen3:4b", "Start Ollama and load a model with tool support, e.g. with: ollama pull qwen3:4b")),
         };
         ChatSend.IsEnabled = items.Count > 0 && job == null;
     }
@@ -1050,7 +1063,7 @@ public sealed partial class MainWindow : Window
     {
         var res = Application.Current.Resources;
         var panel = new StackPanel { Spacing = 4, Tag = "samples" };
-        panel.Children.Add(new TextBlock { Text = "Probier zum Beispiel", Style = (Style)res["CaptionTextBlockStyle"], Foreground = (Brush)res["TextFillColorSecondaryBrush"] });
+        panel.Children.Add(new TextBlock { Text = T("Probier zum Beispiel", "Try for example"), Style = (Style)res["CaptionTextBlockStyle"], Foreground = (Brush)res["TextFillColorSecondaryBrush"] });
         foreach (var s in ChatSamples)
         {
             var b = new HyperlinkButton { Content = new TextBlock { Text = s, TextWrapping = TextWrapping.Wrap }, Padding = new Thickness(6, 3, 6, 3) };
@@ -1096,13 +1109,13 @@ public sealed partial class MainWindow : Window
         await File.WriteAllTextAsync(reqFile, JsonSerializer.Serialize(req), new UTF8Encoding(false));
 
         var res = Application.Current.Resources;
-        var statusText = new TextBlock { Text = "Assistent startet …", VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)res["TextFillColorSecondaryBrush"] };
+        var statusText = new TextBlock { Text = T("Assistent startet …", "Assistant starting …"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)res["TextFillColorSecondaryBrush"] };
         var statusRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         statusRow.Children.Add(new ProgressRing { IsActive = true, Width = 16, Height = 16 });
         statusRow.Children.Add(statusText);
         ChatList.Children.Add(statusRow);
         ScrollChatDown();
-        var phase = "Assistent startet …";
+        var phase = T("Assistent startet …", "Assistant starting …");
         var t0 = DateTime.Now;
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         timer.Tick += (_, _) => statusText.Text = $"{phase} {(int)(DateTime.Now - t0).TotalSeconds} s";
@@ -1119,7 +1132,7 @@ public sealed partial class MainWindow : Window
                 else if (!ev.TryGetProperty("path", out _) && ev.TryGetProperty("tool", out var tool))  // "path" events name their tool too
                 {
                     card = AddToolCard(tool.GetString()!, ev.GetProperty("args"));
-                    phase = $"{ToolInfo.GetValueOrDefault(tool.GetString()!).Title ?? "Auftrag"} wird erstellt …";
+                    phase = $"{ToolInfo.GetValueOrDefault(tool.GetString()!).Title ?? T("Auftrag", "Job")}" + T(" wird erstellt …", " is being created …");
                     t0 = DateTime.Now;
                 }
                 else if (ev.TryGetProperty("path", out var path))
@@ -1132,8 +1145,8 @@ public sealed partial class MainWindow : Window
                 }
                 else if (ev.TryGetProperty("tool_error", out var err))
                 {
-                    if (card != null) ((TextBlock)((StackPanel)card.Children[0]).Children[1]).Text = "Fehlgeschlagen";
-                    AddBubble("Das hat nicht geklappt: " + err.GetString(), user: false, error: true);
+                    if (card != null) ((TextBlock)((StackPanel)card.Children[0]).Children[1]).Text = T("Fehlgeschlagen", "Failed");
+                    AddBubble(T("Das hat nicht geklappt: ", "That did not work: ") + err.GetString(), user: false, error: true);
                 }
                 ChatList.Children.Remove(statusRow);
                 ChatList.Children.Add(statusRow);
@@ -1141,7 +1154,7 @@ public sealed partial class MainWindow : Window
             });
             chatHistory.AddRange(final.GetProperty("messages").EnumerateArray().Select(m => m.Clone()));
         }
-        catch (OperationCanceledException) { chatHistory.Remove(userMsg); AddBubble("Abgebrochen.", user: false, error: true); }
+        catch (OperationCanceledException) { chatHistory.Remove(userMsg); AddBubble(T("Abgebrochen.", "Cancelled."), user: false, error: true); }
         catch (Exception ex) { chatHistory.Remove(userMsg); AddBubble(ex.Message, user: false, error: true); }
         finally
         {
@@ -1159,7 +1172,7 @@ public sealed partial class MainWindow : Window
     /// Mid-run failures come as "tool_error", so a final "error" always means the whole call failed.</summary>
     async Task<JsonElement> StreamCliAsync(string[] args, Func<JsonElement, Task> onEvent)
     {
-        if (!File.Exists(python)) throw new FileNotFoundException("Python-Umgebung fehlt. Bitte install.bat ausführen.", python);
+        if (!File.Exists(python)) throw new FileNotFoundException(T("Python-Umgebung fehlt. Bitte install.bat ausführen.", "Python environment missing. Please run install.bat."), python);
         var psi = new ProcessStartInfo(python) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true,
             RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8, WorkingDirectory = home };
         psi.ArgumentList.Add(cli);
@@ -1206,11 +1219,11 @@ public sealed partial class MainWindow : Window
     StackPanel AddToolCard(string tool, JsonElement args)
     {
         var res = Application.Current.Resources;
-        var (title, glyph, _) = ToolInfo.GetValueOrDefault(tool, ("Auftrag", "", ""));
+        var (title, glyph, _) = ToolInfo.GetValueOrDefault(tool, (T("Auftrag", "Job"), "", ""));
         var body = new StackPanel { Spacing = 6 };
         var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         head.Children.Add(new FontIcon { Glyph = glyph, FontSize = 16, Foreground = (Brush)res["AccentTextFillColorPrimaryBrush"] });
-        head.Children.Add(new TextBlock { Text = $"{title} wird erstellt …", Style = (Style)res["BodyStrongTextBlockStyle"] });
+        head.Children.Add(new TextBlock { Text = title + T(" wird erstellt …", " is being created …"), Style = (Style)res["BodyStrongTextBlockStyle"] });
         body.Children.Add(head);
         foreach (var a in args.EnumerateObject())
         {
@@ -1233,7 +1246,7 @@ public sealed partial class MainWindow : Window
         }
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 2, 0, 0) };
         var argsCopy = args.Clone();
-        if (ToolInfo.ContainsKey(tool)) buttons.Children.Add(MakeLinkButton("Im Formular anpassen", () => OpenInForm(tool, argsCopy)));
+        if (ToolInfo.ContainsKey(tool)) buttons.Children.Add(MakeLinkButton(T("Im Formular anpassen", "Adjust in form"), () => OpenInForm(tool, argsCopy)));
         body.Children.Add(buttons);
         ChatList.Children.Add(new Border
         {
@@ -1247,9 +1260,9 @@ public sealed partial class MainWindow : Window
     void MarkToolDone(StackPanel card, string path, int seconds)
     {
         var head = (TextBlock)((StackPanel)card.Children[0]).Children[1];
-        head.Text = head.Text.Replace("wird erstellt …", $"fertig ({seconds} s)");
+        head.Text = head.Text.Replace(T(" wird erstellt …", " is being created …"), T($" fertig ({seconds} s)", $" done ({seconds} s)"));
         var buttons = (StackPanel)card.Children[^1];
-        buttons.Children.Insert(0, MakeLinkButton("Anzeigen", () => _ = ShowFileAsync(path)));
+        buttons.Children.Insert(0, MakeLinkButton(T("Anzeigen", "Show"), () => _ = ShowFileAsync(path)));
     }
 
     /// <summary>Opens the generator page with the assistant's settings filled in, to tweak and run again.</summary>
@@ -1279,7 +1292,7 @@ public sealed partial class MainWindow : Window
                 case StackPanel pk when File.Exists(s): _ = SetEditSourceAsync(pk, s); break;
             }
         }
-        ShowInfo(InfoBarSeverity.Informational, "Einstellungen vom Assistenten übernommen", "Passe sie an und klick auf Erstellen.");
+        ShowInfo(InfoBarSeverity.Informational, T("Einstellungen vom Assistenten übernommen", "Settings taken from the assistant"), T("Passe sie an und klick auf Erstellen.", "Adjust them and click Create."));
     }
 
     void ScrollChatDown()

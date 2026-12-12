@@ -23,6 +23,20 @@ LICENSES = """Downloaded from their original sources (this tool does not redistr
   - stable-diffusion.cpp, sa3.cpp, acestep.cpp, qwentts.cpp, llama.cpp: MIT | Qwen3-TTS: Apache-2.0 | FFmpeg: GPL
   - piper-tts: GPL-3
   - Models are installed later in the app; each card there shows its license"""
+TERMS_DE = """
+Nutzungsbedingungen (Kurzfassung, vollständig in TERMS.md):
+  - Software ohne Gewährleistung und ohne Haftung (MIT-Lizenz), soweit gesetzlich zulässig.
+  - Für alle erstellten Inhalte bist allein du verantwortlich. Die Entwickler distanzieren sich
+    ausdrücklich von allen von Nutzern erstellten Inhalten.
+  - Keine rechtswidrigen Inhalte, keine sexuellen Darstellungen Minderjähriger, keine Verletzung von
+    Rechten Dritter, kein Klonen fremder Stimmen ohne Einwilligung. Halte dich an die Modell-Lizenzen."""
+TERMS_EN = """
+Terms of use (summary, full text in TERMS.md):
+  - Software without warranty and without liability (MIT license), to the extent permitted by law.
+  - You alone are responsible for all content you create. The developers expressly disassociate
+    themselves from all user-generated content.
+  - No unlawful content, no sexual depictions of minors, no infringement of the rights of others,
+    no cloning of someone else's voice without consent. Follow the model licenses."""
 NAME = "media-creation-tool"
 ENTRY = {"command": str(PY / "python.exe"), "args": [str(HOME / "mct" / "mcp_server.py")]}
 OLD_ENTRIES = ("audiogen", "local-media", "local-audio")  # earlier prototypes, replaced by this tool
@@ -57,7 +71,7 @@ def register(remove=False):
         else:
             servers[NAME] = {**extra, **ENTRY}
         path.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        print(f"  {name}: {'getrennt' if remove else 'verbunden'}")
+        print(f"  {name}: {models.t('getrennt', 'disconnected') if remove else models.t('verbunden', 'connected')}")
     (HOME / "mcp-snippet.json").write_text(json.dumps({"mcpServers": {NAME: ENTRY}}, indent=2), encoding="utf-8")
 
 
@@ -114,12 +128,17 @@ def ask_mode(a) -> str:
     last = MODE_FILE.read_text().strip() if MODE_FILE.exists() else "app"
     if a.accept_licenses:  # unattended: keep the earlier choice
         return last
-    print("\nWie soll installiert werden?\n"
+    print(models.t("\nWie soll installiert werden?\n"
           "  [1] Als normale App: Verknüpfungen auf dem Desktop und im Startmenü, Eintrag unter\n"
           "      Einstellungen > Apps (dort deinstallieren), verbunden mit Claude und LM Studio.\n"
           "  [2] Nur dieser Ordner: nichts außerhalb des Ordners. Start mit 'Media Creation Tool.bat'.\n"
-          "      Ordner löschen = alles weg.")
-    pick = input(f"Auswahl [1/2, Enter = {'1' if last == 'app' else '2'}]: ").strip()
+          "      Ordner löschen = alles weg.",
+          "\nHow should it be installed?\n"
+          "  [1] As a normal app: shortcuts on the desktop and in the Start menu, an entry under\n"
+          "      Settings > Apps (uninstall there), connected to Claude and LM Studio.\n"
+          "  [2] This folder only: nothing outside the folder. Start with 'Media Creation Tool.bat'.\n"
+          "      Delete the folder = everything is gone."))
+    pick = input(models.t("Auswahl", "Choice") + f" [1/2, Enter = {'1' if last == 'app' else '2'}]: ").strip()
     return {"1": "app", "2": "portable"}.get(pick, last)
 
 
@@ -132,35 +151,41 @@ def main():
     a = ap.parse_args()
     if a.uninstall:
         leave_system()
-        return print(f"Verknüpfungen und Verbindungen entfernt. Programm, Modelle und Ergebnisse liegen nur noch in {HOME}.")
+        return print(models.t(f"Verknüpfungen und Verbindungen entfernt. Programm, Modelle und Ergebnisse liegen nur noch in {HOME}.",
+                             f"Shortcuts and connections removed. Program, models and results are now only in {HOME}."))
     print(LICENSES)
-    if not a.accept_licenses and input("\nLizenzen akzeptieren und installieren? [j/N] ").strip().lower() not in ("j", "y"):
-        sys.exit("Abgebrochen.")
+    print(models.t(TERMS_DE, TERMS_EN))
+    if not a.accept_licenses and input(models.t("\nNutzungsbedingungen und Lizenzen akzeptieren und installieren? [j/N] ",
+                                                "\nAccept the terms of use and licenses and install? [y/N] ")).strip().lower() not in ("j", "y"):
+        sys.exit(models.t("Abgebrochen.", "Cancelled."))
     mode = ask_mode(a)
     MODE_FILE.write_text(mode)
-    print(f"\nInstalliert nach {HOME} ({'als App' if mode == 'app' else 'nur dieser Ordner'}): App, Python-Umgebung, FFmpeg.")
+    print(models.t(f"\nInstalliert nach {HOME} ({'als App' if mode == 'app' else 'nur dieser Ordner'}): App, Python-Umgebung, FFmpeg.",
+                   f"\nInstalled to {HOME} ({'as an app' if mode == 'app' else 'this folder only'}): app, Python environment, FFmpeg."))
     if models.SSL_ERROR:
-        print(f"Hinweis: Python-HTTPS nicht verfügbar ({models.SSL_ERROR}); lade mit curl.exe.")
-    print("Werkzeug: FFmpeg")
+        print(models.t("Hinweis: Python-HTTPS nicht verfügbar", "Note: Python HTTPS not available") + f" ({models.SSL_ERROR}); curl.exe.")
+    print(models.t("Werkzeug", "Tool") + ": FFmpeg")
     models.install_ffmpeg(progress)
     if mode == "app":
-        print("Verbinden:")
+        print(models.t("Verbinden:", "Connecting:"))
         register(); install_commands(); shortcuts(); apps_entry()
-        start = "'Media Creation Tool' auf dem Desktop oder im Startmenü"
+        start = models.t("'Media Creation Tool' auf dem Desktop oder im Startmenü", "'Media Creation Tool' on the desktop or in the Start menu")
     else:
         leave_system()  # undo an earlier app-mode install
         start = f"'Media Creation Tool.bat' in {HOME}"
     import core
     print("Status:", core.doctor())
-    print(f"\nFertig. Start: {start}. Dort unter Modelle die gewünschten Modelle installieren.")
+    print(models.t(f"\nFertig. Start: {start}. Dort unter Modelle die gewünschten Modelle installieren.",
+                   f"\nDone. Start: {start}. Install the models you want there under Models."))
     if mode == "app":
-        print("Claude/LM Studio neu starten für /generate-image usw.")
+        print(models.t("Claude/LM Studio neu starten für /generate-image usw.", "Restart Claude/LM Studio for /generate-image etc."))
     else:
-        print("Für Claude oder LM Studio: den Inhalt von mcp-snippet.json in deren MCP-Einstellungen eintragen.")
+        print(models.t("Für Claude oder LM Studio: den Inhalt von mcp-snippet.json in deren MCP-Einstellungen eintragen.",
+                       "For Claude or LM Studio: add the content of mcp-snippet.json to their MCP settings."))
 
 
 if __name__ == "__main__":
     try:
         main()
     except (RuntimeError, OSError) as e:  # plain message instead of a traceback
-        sys.exit(f"\nInstallation abgebrochen: {e}")
+        sys.exit(models.t("\nInstallation abgebrochen: ", "\nInstallation aborted: ") + str(e))
