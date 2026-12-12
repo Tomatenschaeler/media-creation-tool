@@ -77,9 +77,54 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: tts-engine, path: tts }
 
+  # Linux (x64, Vulkan + all CPU variants) and macOS (Apple Silicon, Metal): engines plus WebUI, no desktop app
+  build-unix:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-24.04, plat: linux-x64, cmake: "-DGGML_VULKAN=ON -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DCMAKE_INSTALL_RPATH=$ORIGIN" }
+          - { os: macos-14, plat: macos-arm64, cmake: "-DCMAKE_INSTALL_RPATH=@loader_path" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vulkan headers and shader compiler
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libvulkan-dev glslc
+      - name: Fetch and build engines
+        shell: bash
+        run: |
+          git clone --recurse-submodules https://github.com/ServeurpersoCom/acestep.cpp.git src-ace
+          git -C src-ace checkout "$ACESTEP_COMMIT" && git -C src-ace submodule update --init --recursive
+          git clone --recurse-submodules https://github.com/ServeurpersoCom/qwentts.cpp.git src-tts
+          git -C src-tts checkout "$QWENTTS_COMMIT" && git -C src-tts submodule update --init --recursive
+          FLAGS='-DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DGGML_NATIVE=OFF -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON ${{ matrix.cmake }}'
+          cmake -S src-ace -B src-ace/build $FLAGS && cmake --build src-ace/build -j 4 --target ace-lm ace-synth
+          cmake -S src-tts -B src-tts/build $FLAGS && cmake --build src-tts/build -j 4 --target qwen-tts
+          for e in ace:src-ace:"ace-lm ace-synth" tts:src-tts:"qwen-tts"; do
+            dir=${e%%:*}; rest=${e#*:}; src=${rest%%:*}; bins=${rest#*:}
+            mkdir -p $dir && cp $src/LICENSE $dir/
+            for b in $bins; do cp "$(find $src/build -type f -name $b -perm -u+x | head -1)" $dir/; done
+            find $src/build \( -name '*.so*' -o -name '*.dylib' \) -exec cp -P {} $dir/ \;
+          done
+          ls ace tts
+          out=$(./ace/ace-lm 2>&1 || true); echo "$out" | head -5; echo "$out" | grep -q "Usage"
+          ./tts/qwen-tts --help 2>&1 | head -3 || true
+      - name: Package
+        shell: bash
+        run: |
+          PKG="media-creation-tool"
+          mkdir "$PKG"
+          cp -r mct commands ace tts setup.py install.sh start-webui.sh uninstall.sh README.md README.de.md TERMS.md THIRD_PARTY_NOTICES.md LICENSE "$PKG/"
+          for L in de en; do
+            echo -n "$L" > "$PKG/lang.txt"
+            tar czf "$PKG-${GITHUB_REF_NAME:-dev}-$L-${{ matrix.plat }}.tar.gz" "$PKG"
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.plat }}", path: "media-creation-tool-*.tar.gz" }
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, build-unix]
     runs-on: ubuntu-24.04
     permissions: { contents: write }
     steps:
@@ -87,4 +132,4 @@ jobs:
         with: { path: dist, merge-multiple: true }
       - name: Publish
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "$GITHUB_REF_NAME" dist/*.zip --repo "$GITHUB_REPOSITORY" --title "Media Creation Tool $GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist/*.zip dist/*.tar.gz --repo "$GITHUB_REPOSITORY" --title "Media Creation Tool $GITHUB_REF_NAME" --generate-notes

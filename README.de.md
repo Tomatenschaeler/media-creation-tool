@@ -2,8 +2,9 @@
 
 [English](README.md) · **Deutsch**
 
-Bilder, Videos, Musik, Sound-Effekte und Sprache komplett lokal auf dem eigenen Windows-PC erzeugen.
-Du nutzt es als native Windows-App (WinUI 3) oder direkt im Chat von Claude, LM Studio und anderen MCP-Clients.
+Bilder, Videos, Musik, Sound-Effekte und Sprache komplett lokal auf dem eigenen PC erzeugen (Windows, Linux, macOS).
+Du nutzt es als native Windows-App (WinUI 3), im Browser auf jedem Gerät in deinem Netzwerk (WebUI) oder direkt im Chat
+von Claude, LM Studio und anderen MCP-Clients.
 Keine Cloud, kein Konto, keine Telemetrie: Außer den Modell-Downloads, die du selbst startest, verlässt nichts deinen PC.
 
 > **Haftungsausschluss:** Für alles, was du mit diesem Tool erstellst, bist allein du verantwortlich. Die Entwickler
@@ -15,6 +16,9 @@ Keine Cloud, kein Konto, keine Telemetrie: Außer den Modell-Downloads, die du s
 - **Verlauf:** Unten liegt ein Filmstreifen mit allem, was bisher entstanden ist.
 - **Import und Export:** Eigene Bilder importierst du per Knopf oder Drag & Drop und bearbeitest sie; fertige Dateien exportierst du an einen beliebigen Ort.
 - **Darstellung:** Hell, dunkel oder wie Windows. Oberfläche auf Deutsch oder Englisch (Einstellungen).
+- **WebUI im Netzwerk:** In den Einstellungen einschalten. Handys, Tablets und andere PCs im selben Netzwerk nutzen dann
+  dieselben Werkzeuge im Browser. Zugang nur mit dem dort angezeigten 8-stelligen Zugangscode; falsche Codes werden auf einen
+  Versuch pro Sekunde gebremst. Nur in vertrauenswürdigen Netzen (Heimnetz) nutzen: Die Verbindung ist unverschlüsseltes HTTP.
 
 | Was | Modell | Slash-Befehl |
 | --- | --- | --- |
@@ -43,6 +47,18 @@ Andere MCP-Clients (und Claude im Ordner-Modus): `mcp-snippet.json` im Ordner. C
 `install.bat` erneut starten wechselt die Art oder aktualisiert.
 
 Entfernen: als App unter *Einstellungen › Apps › Media Creation Tool* oder mit `uninstall.bat`; es fragt, ob auch der Ordner mit Modellen und Ergebnissen gelöscht werden soll.
+
+## Installation (Linux x64, macOS Apple Silicon)
+
+Unter Linux und macOS ist die WebUI die Oberfläche (die Windows-App gibt es dort nicht).
+
+1. `…-linux-x64.tar.gz` oder `…-macos-arm64.tar.gz` aus [Releases](../../releases) laden und entpacken.
+2. Im Terminal `./install.sh` ausführen. Unter macOS vorher FFmpeg mit `brew install ffmpeg` installieren; der Installer
+   entfernt außerdem die Download-Quarantäne vom Ordner, damit macOS die unsignierten Engines startet.
+3. Start mit `./start-webui.sh --open` (Linux: auch über den Menüeintrag). Es zeigt Adresse und Zugangscode für andere Geräte.
+
+Linux braucht einen Vulkan-Treiber für die Grafikkarte (Mesa oder NVIDIA); ohne läuft alles auf dem Prozessor. Gebaut auf
+Ubuntu 24.04 (glibc 2.39). Entfernen mit `./uninstall.sh`.
 
 ## Keine Last im Leerlauf
 

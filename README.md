@@ -2,8 +2,9 @@
 
 **English** · [Deutsch](README.de.md)
 
-Create images, videos, music, sound effects and speech fully locally on your own Windows PC.
-Use it as a native Windows app (WinUI 3) or directly in the chat of Claude, LM Studio and other MCP clients.
+Create images, videos, music, sound effects and speech fully locally on your own PC (Windows, Linux, macOS).
+Use it as a native Windows app (WinUI 3), in the browser on any device in your network (WebUI) or directly in the chat of
+Claude, LM Studio and other MCP clients.
 No cloud, no account, no telemetry: nothing leaves your PC except the model downloads you start yourself.
 
 > **Disclaimer:** You alone are responsible for everything you create with this tool. The developers expressly
@@ -15,6 +16,9 @@ No cloud, no account, no telemetry: nothing leaves your PC except the model down
 - **History:** A filmstrip at the bottom holds everything created so far.
 - **Import and export:** Import your own images by button or drag & drop and edit them; export finished files anywhere.
 - **Appearance:** Light, dark or like Windows. Interface in English or German (Settings).
+- **WebUI in the network:** Turn it on under Settings. Phones, tablets and other PCs in the same network then use the same
+  tools in the browser. Access needs the 8-digit access code shown there; wrong codes are slowed down to one try per second.
+  Only use it in networks you trust (home network): the connection is plain HTTP.
 
 | What | Model | Slash command |
 | --- | --- | --- |
@@ -43,6 +47,18 @@ Other MCP clients (and Claude in folder mode): `mcp-snippet.json` in the folder.
 Running `install.bat` again switches the mode or updates.
 
 Remove: as an app under *Settings › Apps › Media Creation Tool* or with `uninstall.bat`; it asks whether to also delete the folder with models and results.
+
+## Installation (Linux x64, macOS Apple Silicon)
+
+On Linux and macOS the interface is the WebUI (the Windows app does not exist there).
+
+1. Download `…-linux-x64.tar.gz` or `…-macos-arm64.tar.gz` from [Releases](../../releases) and unpack it.
+2. Run `./install.sh` in a terminal. On macOS, install FFmpeg first with `brew install ffmpeg`; the installer also removes
+   the download quarantine from the folder so macOS lets the unsigned engines run.
+3. Start with `./start-webui.sh --open` (Linux: also from the menu entry). It shows the address and access code for other devices.
+
+Linux needs a Vulkan driver for the GPU (Mesa or NVIDIA); without one everything runs on the CPU. Built on Ubuntu 24.04
+(glibc 2.39). Remove with `./uninstall.sh`.
 
 ## No load when idle
 

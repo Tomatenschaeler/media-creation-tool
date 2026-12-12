@@ -4,7 +4,7 @@ Each entry: kinds (what it can make), size/vram in GB, content filter of the wei
 ('offen' = trained without content filtering, 'wenig' = little filtering, 'gefiltert' = filtered data
 and/or safety tuning, None = not applicable), the files it needs and whether install.bat takes it by default.
 Files with the same name are shared between models (VAEs, text encoders) and only deleted with the last user."""
-import hashlib, json, os, shutil, subprocess, urllib.error, urllib.request, zipfile
+import hashlib, json, os, shutil, subprocess, sys, tarfile, urllib.error, urllib.request, zipfile
 from pathlib import Path
 
 HOME = Path(os.environ.get("MCT_HOME") or Path(__file__).resolve().parent.parent)
@@ -17,11 +17,23 @@ def t(de: str, en: str) -> str:
 
 
 HF = "https://huggingface.co/"
+WIN, MAC = sys.platform == "win32", sys.platform == "darwin"  # else Linux (x64); macOS means Apple Silicon
+PLAT = "win" if WIN else "mac" if MAC else "linux"
+
+
+def exe(name: str) -> str:
+    """Engine file name on this platform: sd-cli.exe on Windows, sd-cli elsewhere."""
+    return name if WIN else name.removesuffix(".exe")
 SA3_TAG = "v0.2.7"
 SA3_URL = f"https://github.com/betweentwomidnights/sa3.cpp/releases/download/{SA3_TAG}/"
-SA3_ARCHIVES = [f"sa3-{SA3_TAG}-windows-x64-core.zip", f"sa3-{SA3_TAG}-windows-x64-vulkan.zip"]
+SA3_ARCHIVES = {"win": [f"sa3-{SA3_TAG}-windows-x64-core.zip", f"sa3-{SA3_TAG}-windows-x64-vulkan.zip"],
+                "linux": [f"sa3-{SA3_TAG}-linux-x64-core.zip", f"sa3-{SA3_TAG}-linux-x64-vulkan.zip"],
+                "mac": [f"sa3-{SA3_TAG}-macos-universal.zip"]}[PLAT]
+SA3_SUMS = {"win": "SHA256SUMS", "linux": "SHA256SUMS-linux-x64", "mac": "SHA256SUMS-macos"}[PLAT]
 LLAMA_TAG = "b13171"  # pinned: "releases/latest" of llama.cpp does not point at the b-builds
-LLAMA_URL = f"https://github.com/ggml-org/llama.cpp/releases/download/{LLAMA_TAG}/llama-{LLAMA_TAG}-bin-win-vulkan-x64.zip"
+LLAMA_URL = f"https://github.com/ggml-org/llama.cpp/releases/download/{LLAMA_TAG}/llama-{LLAMA_TAG}-bin-" + \
+    {"win": "win-vulkan-x64.zip", "linux": "ubuntu-vulkan-x64.tar.gz", "mac": "macos-arm64.tar.gz"}[PLAT]
+SD_ASSET = {"win": "win-vulkan-x64.zip", "linux": "x86_64-vulkan.zip", "mac": "arm64.zip"}[PLAT]  # end of the release file name
 
 SD, SFX, TTS, ACE, LLM = "models/sd", "models/sfx", "models/tts", "models/ace", "models/llm"
 AE = ("Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors", SD)  # FLUX.1 VAE, also used by Z-Image
@@ -215,8 +227,8 @@ ENGINES = {"sd": ("sd", "sd-cli.exe"), "sa3": ("sa3", "sa3-generate.exe"), "ace"
 
 
 def _engine_ok(m) -> bool:
-    exe = ENGINES.get(engine_of(m))
-    return exe is None or any((HOME / exe[0]).rglob(exe[1]))
+    e = ENGINES.get(engine_of(m))
+    return e is None or any((HOME / e[0]).rglob(exe(e[1])))
 
 
 def engine_of(m) -> str:
@@ -224,7 +236,13 @@ def engine_of(m) -> str:
 
 
 def has_gpu() -> bool:
-    """shortcut: a Vulkan loader means a GPU driver is installed; a PC whose GPU driver lacks Vulkan counts as CPU-only."""
+    """shortcut: a Vulkan loader means a GPU driver is installed; a PC whose GPU driver lacks Vulkan counts as CPU-only.
+    Macs always have Metal."""
+    if MAC:
+        return True
+    if not WIN:
+        import ctypes.util
+        return ctypes.util.find_library("vulkan") is not None
     return (Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "vulkan-1.dll").is_file()
 
 
@@ -247,7 +265,7 @@ except ImportError as e:  # seen on some PCs (broken/blocked OpenSSL DLL): fall 
 
 
 def _curl(*args) -> bytes:
-    p = subprocess.run(["curl.exe", "-fL", "--retry", "3", "-A", "media-creation-tool", *args], stdout=subprocess.PIPE)
+    p = subprocess.run(["curl.exe" if WIN else "curl", "-fL", "--retry", "3", "-A", "media-creation-tool", *args], stdout=subprocess.PIPE)
     if p.returncode:
         raise RuntimeError(t(f"Download fehlgeschlagen (curl {p.returncode}): {args[-1]}", f"Download failed (curl {p.returncode}): {args[-1]}"))
     return p.stdout
@@ -306,52 +324,71 @@ def need_space(dest: Path, nbytes: int):
                            f"dann weiter.")
 
 
+def unpack(archive: Path, dest: Path):
+    """zip or tar.gz; zip keeps no Unix permissions, so engines get their exec bit back."""
+    if archive.name.endswith((".tar.gz", ".tgz")):
+        with tarfile.open(archive) as f:
+            f.extractall(dest, filter="tar")
+    else:
+        with zipfile.ZipFile(archive) as f:
+            f.extractall(dest)
+        if not WIN:
+            for p in dest.rglob("*"):
+                if p.is_file() and (not p.suffix or p.suffix in (".so", ".dylib") or ".so." in p.name):
+                    p.chmod(0o755)
+
+
 def install_sd(report=None):
-    if next((HOME / "sd").rglob("sd-cli.exe"), None):
+    if next((HOME / "sd").rglob(exe("sd-cli.exe")), None):
         return
     rel = get_json("https://api.github.com/repos/leejet/stable-diffusion.cpp/releases/latest")
-    asset = next(a for a in rel["assets"] if a["name"].endswith("win-vulkan-x64.zip"))
+    asset = next(a for a in rel["assets"] if a["name"].endswith(SD_ASSET) and "rocm" not in a["name"])
     z = HOME / "sd" / asset["name"]
     download(asset["browser_download_url"], z, report)
-    with zipfile.ZipFile(z) as f:
-        f.extractall(HOME / "sd")
+    unpack(z, HOME / "sd")
     z.unlink()
 
 
 def install_llama(report=None):
-    if next((HOME / "llama").rglob("llama-server.exe"), None):
+    if next((HOME / "llama").rglob(exe("llama-server.exe")), None):
         return
-    z = HOME / "llama" / "llama.zip"
+    z = HOME / "llama" / LLAMA_URL.rsplit("/", 1)[-1]
     download(LLAMA_URL, z, report)
-    with zipfile.ZipFile(z) as f:
-        f.extractall(HOME / "llama")
+    unpack(z, HOME / "llama")
     z.unlink()
 
 
 def install_sa3(report=None):
-    if next((HOME / "sa3").rglob("sa3-generate.exe"), None):
+    if next((HOME / "sa3").rglob(exe("sa3-generate.exe")), None):
         return
     dl = HOME / "sa3" / "dl"
-    download(SA3_URL + "SHA256SUMS", dl / "SHA256SUMS")
-    sums = {l.split()[1].lstrip("*"): l.split()[0] for l in (dl / "SHA256SUMS").read_text().splitlines() if len(l.split()) == 2}
+    download(SA3_URL + SA3_SUMS, dl / SA3_SUMS)
+    sums = {l.split()[1].lstrip("*"): l.split()[0] for l in (dl / SA3_SUMS).read_text().splitlines() if len(l.split()) == 2}
     for name in SA3_ARCHIVES:
         download(SA3_URL + name, dl / name, report)
         if hashlib.sha256((dl / name).read_bytes()).hexdigest() != sums.get(name):
             raise RuntimeError(f"SHA256 mismatch for {name}")
-        with zipfile.ZipFile(dl / name) as f:
-            f.extractall(HOME / "sa3")
+        unpack(dl / name, HOME / "sa3")
     shutil.rmtree(dl, ignore_errors=True)
 
 
 def install_ffmpeg(report=None):
-    """ffmpeg.exe into tools\\ (video posters, voice samples in any format)."""
-    exe = HOME / "tools" / "ffmpeg.exe"
-    if exe.exists():
+    """ffmpeg into tools/ (video posters, voice samples in any format). macOS: uses an installed ffmpeg (brew)."""
+    out = HOME / "tools" / exe("ffmpeg.exe")
+    if out.exists() or (not WIN and shutil.which("ffmpeg")):
         return
-    z = HOME / "tools" / "ffmpeg.zip"
-    download("https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip", z, report)
-    with zipfile.ZipFile(z) as f:
-        exe.write_bytes(f.read(next(n for n in f.namelist() if n.endswith("bin/ffmpeg.exe"))))
+    if MAC:
+        raise RuntimeError(t("FFmpeg fehlt: bitte 'brew install ffmpeg' ausführen.", "FFmpeg is missing: please run 'brew install ffmpeg'."))
+    base = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-"
+    z = HOME / "tools" / ("ffmpeg.zip" if WIN else "ffmpeg.tar.xz")
+    download(base + ("win64-gpl.zip" if WIN else "linux64-gpl.tar.xz"), z, report)
+    if WIN:
+        with zipfile.ZipFile(z) as f:
+            out.write_bytes(f.read(next(n for n in f.namelist() if n.endswith("bin/ffmpeg.exe"))))
+    else:
+        with tarfile.open(z) as f:
+            out.write_bytes(f.extractfile(next(m for m in f.getmembers() if m.name.endswith("bin/ffmpeg"))).read())
+        out.chmod(0o755)
     z.unlink()
 
 

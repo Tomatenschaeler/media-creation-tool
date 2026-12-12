@@ -18,13 +18,21 @@ PAGE = Path(__file__).parent / "web" / "index.html"
 PATH_ARGS = ("image_path", "ref_audio", "audio_path")  # tool args that name an input file
 MAX_UPLOAD = 200 << 20
 
-jobs, jobs_lock, gpu = {}, threading.Lock(), threading.Lock()
+jobs, jobs_lock, gpu, fail_lock = {}, threading.Lock(), threading.Lock(), threading.Lock()
 
 
 def key() -> str:
-    if not KEY_FILE.is_file():
-        KEY_FILE.write_text(secrets.token_urlsafe(9))
-    return KEY_FILE.read_text().strip()
+    """8-digit access code; wrong tries are throttled (see bad_try), so guessing takes years."""
+    k = KEY_FILE.read_text().strip() if KEY_FILE.is_file() else ""
+    if not (len(k) == 8 and k.isdigit()):
+        k = f"{secrets.randbelow(10 ** 8):08d}"
+        KEY_FILE.write_text(k)
+    return k
+
+
+def bad_try():
+    with fail_lock:  # one wrong code per second for all clients together
+        time.sleep(1)
 
 
 def inside_out(p: str) -> Path:
@@ -106,7 +114,10 @@ class Handler(BaseHTTPRequestHandler):
     def authed(self) -> bool:
         c = self.headers.get("Cookie", "")
         vals = [p.split("=", 1)[1] for p in c.split("; ") if p.startswith("mct_key=")]
-        return any(hmac.compare_digest(v, key()) for v in vals)
+        ok = any(hmac.compare_digest(v, key()) for v in vals)
+        if vals and not ok:
+            bad_try()
+        return ok
 
     def body(self) -> bytes:
         n = int(self.headers.get("Content-Length") or 0)
@@ -120,6 +131,7 @@ class Handler(BaseHTTPRequestHandler):
         if "key" in q:  # sign in by link, then drop the key from the address bar
             if hmac.compare_digest(q["key"][0], key()):
                 return self.send(303, headers=[("Location", "/"), ("Set-Cookie", f"mct_key={quote(key())}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000")])
+            bad_try()
             return self.send(403, LOGIN.encode(), "text/html; charset=utf-8")
         if not self.authed():
             return self.send(401 if u.path.startswith("/api") else 200, LOGIN.encode(), "text/html; charset=utf-8")
@@ -173,7 +185,7 @@ LOGIN = """<!doctype html><meta charset=utf-8><meta name=viewport content="width
 <title>Media Creation Tool</title><style>body{font:16px system-ui;background:#1c1c1c;color:#eee;display:grid;place-items:center;
 height:100vh;margin:0}form{display:grid;gap:12px;width:min(320px,90vw)}input,button{font:inherit;padding:10px;border-radius:6px;
 border:1px solid #555;background:#2b2b2b;color:inherit}button{background:#f0a050;color:#111;border:0;font-weight:600}</style>
-<form action="/"><b>Media Creation Tool</b><label>Zugangscode / Access code<br><input name=key autofocus required></label>
+<form action="/"><b>Media Creation Tool</b><label>Zugangscode / Access code<br><input name=key inputmode=numeric pattern="[0-9]{8}" maxlength=8 autocomplete=off autofocus required></label>
 <button>OK</button></form>"""
 
 
@@ -193,12 +205,21 @@ def main():
     ap.add_argument("--port", type=int, default=7860)
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--exit-on-stdin-eof", action="store_true", help="quit when the starting app closes our stdin")
+    ap.add_argument("--open", action="store_true", help="open the WebUI in the browser of this computer")
     a = ap.parse_args()
     if a.exit_on_stdin_eof:
         threading.Thread(target=lambda: (sys.stdin.read(), os._exit(0)), daemon=True).start()
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     k = key()
-    print(json.dumps({"urls": [f"http://{ip}:{a.port}/?key={k}" for ip in lan_ips()], "port": a.port, "key": k}), flush=True)
+    urls = [f"http://{ip}:{a.port}/?key={k}" for ip in lan_ips()]
+    if sys.stdout.isatty():  # started by hand (start-webui.sh): plain words instead of the JSON line the app reads
+        print(models.t("WebUI läuft. Im Netzwerk öffnen:", "WebUI running. Open in the network:"), *[u.split("?")[0] for u in urls],
+              models.t("Zugangscode:", "Access code:"), k, models.t("Beenden mit Strg+C.", "Stop with Ctrl+C."), sep="\n  ", flush=True)
+    else:
+        print(json.dumps({"urls": urls, "port": a.port, "key": k}), flush=True)
+    if a.open:
+        import webbrowser
+        webbrowser.open(f"http://127.0.0.1:{a.port}/?key={k}")
     srv.serve_forever()
 
 

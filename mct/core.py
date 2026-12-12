@@ -11,10 +11,11 @@ import models
 HOME = Path(os.environ.get("MCT_HOME") or Path(__file__).resolve().parent.parent)
 OUT = HOME / "out"
 SD_MODELS = HOME / "models" / "sd"
-NO_WINDOW = 0x08000000  # no console window on Windows
+NO_WINDOW = 0x08000000 if models.WIN else 0  # no console window on Windows
 
 
 def _find(folder: Path, name: str) -> Path:
+    name = models.exe(name)
     hit = next(Path(folder).rglob(name), None)
     if hit is None:
         raise RuntimeError(f"{name} not found in {folder}. Run install.bat again.")
@@ -27,6 +28,8 @@ def _run(cmd, timeout, stdin=None):
     env = dict(os.environ)
     # one Vulkan GPU (MCT_GPU = index, default the first): a second GPU that fails to init aborts the whole run
     env["GGML_VK_VISIBLE_DEVICES"] = os.environ.get("MCT_GPU") or "0"
+    if not models.WIN:  # engines load their ggml libraries from their own folder
+        env["LD_LIBRARY_PATH" if not models.MAC else "DYLD_LIBRARY_PATH"] = str(exe.parent)
     p = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, errors="replace", timeout=timeout,
                        cwd=exe.parent, env=env, creationflags=NO_WINDOW, input=stdin, encoding="utf-8")
     if p.returncode:
@@ -34,7 +37,7 @@ def _run(cmd, timeout, stdin=None):
 
 
 def _ffmpeg():
-    local = HOME / "tools" / "ffmpeg.exe"  # installed by setup.py
+    local = HOME / "tools" / models.exe("ffmpeg.exe")  # installed by setup.py
     return str(local) if local.is_file() else shutil.which("ffmpeg")
 
 

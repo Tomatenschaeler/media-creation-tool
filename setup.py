@@ -1,6 +1,9 @@
-"""media-creation-tool installer (Windows). Started by install.bat; Python, engines and models all live in this folder.
+"""media-creation-tool installer. Started by install.bat (Windows) or install.sh (Linux, macOS); Python, engines and
+models all live in this folder.
 
-  install.bat [--accept-licenses] [--app | --portable] [--uninstall]
+  install.bat / install.sh [--accept-licenses] [--app | --portable] [--uninstall]
+On Linux and macOS the interface is the WebUI (start-webui.sh); "app" there means a menu entry (Linux) and the
+Claude/LM Studio connection.
 
 Two ways to install (asked on the first run, remembered in install-mode.txt):
   app       like a normal Windows app: Start menu + desktop shortcut, entry under Settings > Apps (uninstall there),
@@ -15,8 +18,9 @@ HOME = Path(__file__).resolve().parent
 sys.path.insert(0, str(HOME / "mct"))
 import models  # noqa: E402  catalog, downloads and engine installs (shared with the app)
 
-PY = HOME / ".venv" / "Scripts"
+PY = HOME / ".venv" / ("Scripts" if models.WIN else "bin")
 EXE = HOME / "gui" / "MediaCreationTool.exe"
+DESKTOP = Path.home() / ".local" / "share" / "applications" / "media-creation-tool.desktop"  # Linux menu entry
 MODE_FILE = HOME / "install-mode.txt"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\MediaCreationTool"
 LICENSES = """Downloaded from their original sources (this tool does not redistribute them):
@@ -38,7 +42,7 @@ Terms of use (summary, full text in TERMS.md):
   - No unlawful content, no sexual depictions of minors, no infringement of the rights of others,
     no cloning of someone else's voice without consent. Follow the model licenses."""
 NAME = "media-creation-tool"
-ENTRY = {"command": str(PY / "python.exe"), "args": [str(HOME / "mct" / "mcp_server.py")]}
+ENTRY = {"command": str(PY / models.exe("python.exe")), "args": [str(HOME / "mct" / "mcp_server.py")]}
 OLD_ENTRIES = ("audiogen", "local-media", "local-audio")  # earlier prototypes, replaced by this tool
 
 
@@ -51,7 +55,9 @@ def read_json(p: Path):
 
 def register(remove=False):
     h = Path.home()
-    targets = [("Claude Desktop", Path(os.environ["APPDATA"]) / "Claude" / "claude_desktop_config.json", {}),
+    desktop = (Path(os.environ["APPDATA"]) if models.WIN else h / "Library" / "Application Support" if models.MAC
+               else h / ".config") / "Claude" / "claude_desktop_config.json"
+    targets = [("Claude Desktop", desktop, {}),
                ("Claude Code", h / ".claude.json", {"type": "stdio"}),
                ("LM Studio", h / ".lmstudio" / "mcp.json", {})]
     for name, path, extra in targets:
@@ -87,6 +93,14 @@ def install_commands(remove=False):
 
 
 def shortcuts(remove=False):
+    if not models.WIN:
+        if remove:
+            DESKTOP.unlink(missing_ok=True)
+        elif not models.MAC and DESKTOP.parent.parent.exists():
+            DESKTOP.parent.mkdir(exist_ok=True)
+            DESKTOP.write_text(f"[Desktop Entry]\nType=Application\nName=Media Creation Tool\nTerminal=true\n"
+                               f"Exec=\"{HOME / 'start-webui.sh'}\" --open\nCategories=AudioVideo;Graphics;\n")
+        return
     links = [Path(os.environ["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Media Creation Tool.lnk",
              Path.home() / "Desktop" / "Media Creation Tool.lnk"]
     for lnk in links:
@@ -101,6 +115,8 @@ def shortcuts(remove=False):
 
 def apps_entry(remove=False):
     """Entry under Settings > Apps, so the tool uninstalls like any other app."""
+    if not models.WIN:
+        return
     import winreg
     if remove:
         try:
@@ -138,6 +154,9 @@ def ask_mode(a) -> str:
           "      Settings > Apps (uninstall there), connected to Claude and LM Studio.\n"
           "  [2] This folder only: nothing outside the folder. Start with 'Media Creation Tool.bat'.\n"
           "      Delete the folder = everything is gone."))
+    if not models.WIN:
+        print(models.t("  (Linux/macOS: [1] = Menüeintrag unter Linux und Verbindung zu Claude/LM Studio, Oberfläche ist die WebUI)",
+                       "  (Linux/macOS: [1] = menu entry on Linux and connection to Claude/LM Studio; the interface is the WebUI)"))
     pick = input(models.t("Auswahl", "Choice") + f" [1/2, Enter = {'1' if last == 'app' else '2'}]: ").strip()
     return {"1": "app", "2": "portable"}.get(pick, last)
 
@@ -173,6 +192,8 @@ def main():
     else:
         leave_system()  # undo an earlier app-mode install
         start = f"'Media Creation Tool.bat' in {HOME}"
+    if not models.WIN:
+        start = f"{HOME / 'start-webui.sh'} --open"
     import core
     print("Status:", core.doctor())
     print(models.t(f"\nFertig. Start: {start}. Dort unter Modelle die gewünschten Modelle installieren.",

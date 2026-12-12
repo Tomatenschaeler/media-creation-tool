@@ -68,9 +68,12 @@ def stop_server():
     """Free the GPU before a generator runs (and when the app closes)."""
     if PID.is_file():
         # filter on the image name: never kill an unrelated process that reused a stale pid
-        subprocess.run(["taskkill", "/F", "/FI", f"PID eq {PID.read_text().strip()}", "/FI", "IMAGENAME eq llama-server.exe"],
-                       capture_output=True,
-                       creationflags=core.NO_WINDOW)
+        if models.WIN:
+            subprocess.run(["taskkill", "/F", "/FI", f"PID eq {PID.read_text().strip()}", "/FI", "IMAGENAME eq llama-server.exe"],
+                           capture_output=True,
+                           creationflags=core.NO_WINDOW)
+        else:  # pkill -f matches our own server binary only, never a recycled pid of another program
+            subprocess.run(["pkill", "-f", str(models.HOME / "llama")], capture_output=True)
         PID.unlink(missing_ok=True)
 
 
@@ -78,7 +81,7 @@ def start_server(model_id: str):
     if _up(BASE["builtin"]) == [model_id]:
         return
     stop_server()
-    exe = next((models.HOME / "llama").rglob("llama-server.exe"), None)
+    exe = next((models.HOME / "llama").rglob(models.exe("llama-server.exe")), None)
     if not exe or not models.is_installed(model_id):
         raise RuntimeError(models.t("Kein Chat-Modell installiert (App → Modelle → Assistent).", "No chat model installed (app → Models → Assistant)."))
     env = dict(os.environ, GGML_VK_VISIBLE_DEVICES=os.environ.get("MCT_GPU") or "0")
