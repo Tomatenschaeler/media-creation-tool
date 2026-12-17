@@ -130,7 +130,8 @@ jobs:
         with: { name: "${{ matrix.plat }}", path: "media-creation-tool-*.tar.gz" }
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    # macOS runners are sometimes unavailable on GitHub: publish Windows (required) and whatever else was built
+    if: always() && needs.build.result == 'success' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
     needs: [build, build-unix]
     runs-on: ubuntu-24.04
     permissions: { contents: write }
@@ -143,4 +144,4 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           VER="$GITHUB_REF_NAME"; [[ "$GITHUB_REF" == refs/tags/* ]] || VER="v$(tr -d ' \r\n' < VERSION)"
-          gh release create "$VER" dist/*.zip dist/*.tar.gz --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Media Creation Tool $VER" --generate-notes
+          gh release create "$VER" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Media Creation Tool $VER" --generate-notes
