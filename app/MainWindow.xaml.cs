@@ -110,6 +110,7 @@ public sealed partial class MainWindow : Window
     readonly Dictionary<string, FrameworkElement> inputs = [];
     List<StripItem> all = [];
     JsonElement status;
+    string? backendError;  // why the last status call failed; shown on the Models page
     string mode = "image", outDir = "", samplePath = "";
     StripItem? current;
     Process? job;
@@ -174,6 +175,7 @@ public sealed partial class MainWindow : Window
         try
         {
             status = await RunCliAsync(["status"], track: false);
+            backendError = null;
             outDir = status.GetProperty("out").GetString() ?? outDir;
             OutPathText.Text = outDir;
             if (status.TryGetProperty("gpu", out var gpu) && !gpu.GetBoolean()) CpuFilter.IsOn = true;  // no GPU found: show what runs here
@@ -187,7 +189,12 @@ public sealed partial class MainWindow : Window
             if (chatOn) ShowChat(); else ShowMode(mode);
             if (!Catalog().Any(m => m.GetProperty("installed").GetBoolean())) OpenModels();  // first start: pick models
         }
-        catch (Exception e) { ShowInfo(InfoBarSeverity.Error, T("Backend nicht gefunden", "Backend not found"), e.Message); }
+        catch (Exception e)
+        {
+            backendError = e.Message;
+            ShowInfo(InfoBarSeverity.Error, T("Backend nicht gefunden", "Backend not found"), e.Message);
+            RenderModels();
+        }
         await ReloadStripAsync();
     }
 
@@ -534,10 +541,15 @@ public sealed partial class MainWindow : Window
         try
         {
             var stdout = p.StandardOutput.ReadToEndAsync();
-            _ = p.StandardError.ReadToEndAsync();
+            var stderr = p.StandardError.ReadToEndAsync();
             await p.WaitForExitAsync();
             var text = (await stdout).Trim().Split('\n').LastOrDefault() ?? "";
-            if (text.Length == 0) throw new OperationCanceledException();
+            if (text.Length == 0)
+            {
+                var err = (await stderr).Trim();  // a Python crash before any JSON (a killed job leaves this empty)
+                if (err.Length > 0) throw new InvalidOperationException(err.Length > 800 ? "…" + err[^800..] : err);
+                throw new OperationCanceledException();
+            }
             var doc = JsonDocument.Parse(text).RootElement.Clone();
             if (doc.TryGetProperty("error", out var err)) throw new InvalidOperationException(err.GetString());
             return doc;
@@ -845,9 +857,30 @@ public sealed partial class MainWindow : Window
                 && (CpuFilter.IsOn != true || IsCpu(m));
         }).ToList();
         foreach (var m in shown) ModelList.Children.Add(ModelCard(m));
+        if (!Catalog().Any())
+        {
+            ModelList.Children.Add(BackendErrorCard());
+            return;
+        }
         if (shown.Count == 0)
             ModelList.Children.Add(new TextBlock { Text = T("Kein Modell passt zu diesen Filtern.", "No model matches these filters."), Margin = new Thickness(0, 24, 0, 0),
                 Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
+    }
+
+    /// <summary>Shown instead of an empty list when the Python backend did not answer, with the reason and a retry.</summary>
+    FrameworkElement BackendErrorCard()
+    {
+        var panel = new StackPanel { Spacing = 8, Margin = new Thickness(0, 24, 0, 0), MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Left };
+        panel.Children.Add(new TextBlock { Text = T("Die Modellliste konnte nicht geladen werden", "The model list could not be loaded"),
+            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] });
+        panel.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true,
+            Text = (backendError ?? T("Das Backend antwortet noch nicht.", "The backend has not answered yet.")) + "\n\n" +
+                   T($"Ordner: {home}\nFalls das Problem bleibt: install.bat in diesem Ordner erneut ausführen.",
+                     $"Folder: {home}\nIf this keeps happening: run install.bat in this folder again.") });
+        var retry = new Button { Content = T("Erneut versuchen", "Try again"), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        retry.Click += async (_, _) => { retry.IsEnabled = false; await RefreshStatusAsync(); };
+        panel.Children.Add(retry);
+        return panel;
     }
 
     static bool IsCpu(JsonElement m) => m.TryGetProperty("cpu", out var c) && c.GetBoolean();
@@ -975,8 +1008,12 @@ public sealed partial class MainWindow : Window
 
     async Task RefreshStatusAsync()
     {
-        try { status = await RunCliAsync(["status"], track: false); } catch { /* keep the old status */ }
-        ReloadVoices();
+        try { status = await RunCliAsync(["status"], track: false); backendError = null; }
+        catch (Exception e) { backendError = e.Message; /* keep the old status */ }
+        if (status.ValueKind == JsonValueKind.Object && status.TryGetProperty("problems", out var probs))
+            ShowModelsInfo(InfoBarSeverity.Warning, T("Teile des Status fehlen", "Parts of the status are missing"),
+                string.Join("\n", probs.EnumerateArray().Select(x => x.GetString())));
+        if (status.ValueKind == JsonValueKind.Object) ReloadVoices();
         RenderModels();
     }
 

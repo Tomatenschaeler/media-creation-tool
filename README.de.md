@@ -63,8 +63,8 @@ Ubuntu 24.04 (glibc 2.39). Entfernen mit `./uninstall.sh`.
 ## Keine Last im Leerlauf
 
 Jeder Auftrag startet seine Engine als eigenen Prozess, der sich danach beendet. GPU, VRAM und RAM sind sofort wieder frei.
-Das Sprachmodell des Assistenten gibt die GPU frei, bevor ein Werkzeug läuft, und endet mit der App. Der kleine MCP-Prozess für die Chats
-beendet sich nach 10 Minuten ohne Anfrage (`MCT_IDLE_MIN`, 0 = nie). Mehrere GPUs: `MCT_GPU=<Index>` setzt die Vulkan-Karte.
+Das Sprachmodell des Assistenten gibt die GPU frei, bevor ein Werkzeug läuft, beendet sich nach 10 Minuten ohne Chat-Nachricht und endet mit der App.
+Auch der kleine MCP-Prozess für die Chats beendet sich nach 10 Minuten ohne Anfrage (beides: `MCT_IDLE_MIN`, 0 = nie). Mehrere GPUs: `MCT_GPU=<Index>` setzt die Vulkan-Karte.
 
 ## Hardware
 

@@ -63,8 +63,8 @@ Linux needs a Vulkan driver for the GPU (Mesa or NVIDIA); without one everything
 ## No load when idle
 
 Each job starts its engine as a separate process that exits afterwards, so GPU, VRAM and RAM are free again immediately.
-The assistant's language model releases the GPU before a tool runs and ends with the app. The small MCP process for the chats
-exits after 10 minutes without a request (`MCT_IDLE_MIN`, 0 = never). Multiple GPUs: `MCT_GPU=<index>` sets the Vulkan device.
+The assistant's language model releases the GPU before a tool runs, stops after 10 minutes without a chat message and ends with the app.
+The small MCP process for the chats also exits after 10 minutes without a request (both: `MCT_IDLE_MIN`, 0 = never). Multiple GPUs: `MCT_GPU=<index>` sets the Vulkan device.
 
 ## Hardware
 

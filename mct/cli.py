@@ -6,7 +6,8 @@
   cli.py chat <req.json>       -> events {"status"|"say"|"tool"+"args"|"path"|"tool_error"}, then {"messages": [...]}
                                   req = {"messages": [...], "provider": "builtin|lmstudio|ollama", "model": "", "recent": []}
   cli.py chat-models <provider> -> {"models": [...]}
-  cli.py chat-stop             -> {"ok": true}  (frees the GPU from the built-in chat server)"""
+  cli.py chat-stop             -> {"ok": true}  (frees the GPU from the built-in chat server)
+  cli.py chat-watch <pid>      -> stops the built-in chat server after MCT_IDLE_MIN idle minutes (started by chat.py)"""
 import json, shutil, sys
 from pathlib import Path
 
@@ -21,11 +22,27 @@ def emit(obj):
     print(json.dumps(obj, ensure_ascii=False), flush=True)
 
 
+def status() -> dict:
+    """Each part on its own: one failing check (a broken voice file, an unreadable drive) must not hide the model list.
+    Failures are listed under "problems" for the app to show."""
+    res, problems = {"langs": core.LANGS, "out": str(core.OUT)}, []
+    for key, fn, fallback in (("models", models.catalog, []), ("status", core.doctor, {}), ("voices", core.voices, []),
+                              ("gpu", models.has_gpu, True),
+                              ("free_gb", lambda: round(shutil.disk_usage(core.HOME).free / 1e9, 1), 0.0)):
+        try:
+            res[key] = fn()
+        except Exception as e:
+            res[key] = fallback
+            problems.append(f"{key}: {type(e).__name__}: {e}")
+    if problems:
+        res["problems"] = problems
+    return res
+
+
 def main(argv):
     try:
         if argv[:1] == ["status"]:
-            res = {"status": core.doctor(), "voices": core.voices(), "langs": core.LANGS, "out": str(core.OUT),
-                   "models": models.catalog(), "gpu": models.has_gpu(), "free_gb": round(shutil.disk_usage(core.HOME).free / 1e9, 1)}
+            res = status()
         elif argv[:1] == ["run"] and len(argv) == 3:
             chat.stop_server()  # the assistant's LLM would otherwise hold GPU memory the generator needs
             args = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
@@ -42,6 +59,9 @@ def main(argv):
                                          req.get("recent", []), emit)}
         elif argv[:1] == ["chat-models"] and len(argv) == 2 and argv[1] in chat.BASE:
             res = {"models": chat.list_models(argv[1])}
+        elif argv[:1] == ["chat-watch"] and len(argv) == 2:
+            chat.watch(argv[1])
+            res = {"ok": True}
         elif argv[:1] == ["chat-stop"]:
             chat.stop_server()
             res = {"ok": True}

@@ -1,7 +1,7 @@
 """Chat assistant: a small local LLM turns a wish ("erstelle einen Gangster-Rap-Song") into a tool call with all
 settings (lyrics, style, length, prompt, voice ...), then the generator runs.
 Every provider speaks the OpenAI chat API: the built-in llama-server, LM Studio or Ollama."""
-import copy, json, os, subprocess, time, urllib.request
+import copy, json, os, subprocess, sys, time, urllib.request
 from pathlib import Path
 
 import core
@@ -14,6 +14,8 @@ BASE = {"builtin": f"http://127.0.0.1:{PORT}/v1", "lmstudio": "http://127.0.0.1:
 KIND = {"generate_image": "image", "edit_image": "edit", "generate_video": "video", "generate_speech": "voice",
         "generate_sfx": "sfx", "generate_music": "music"}
 PID = models.HOME / "llama" / "server.pid"
+LAST = models.HOME / "llama" / "server.last"  # touched on every chat turn; its age is the idle time
+IDLE = float(os.environ.get("MCT_IDLE_MIN", "10")) * 60  # stop the built-in LLM after this much idle time (0 = never)
 
 SYSTEM = """Du bist der Assistent im Media Creation Tool. Du erstellst Bilder, Videos, Songs, Sprache und Sound-Effekte \
 mit den Werkzeugen, alles lokal auf diesem PC.
@@ -91,6 +93,8 @@ def start_server(model_id: str):
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          creationflags=core.NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP)
     PID.write_text(str(p.pid))
+    touch()
+    _start_watch()
     for _ in range(240):
         if p.poll() is not None:
             raise RuntimeError(models.t("Der Chat-Server ist abgestürzt (zu wenig Grafikspeicher?).", "The chat server crashed (not enough graphics memory?)."))
@@ -98,6 +102,32 @@ def start_server(model_id: str):
             return
         time.sleep(0.5)
     raise RuntimeError(models.t("Der Chat-Server startet nicht.", "The chat server does not start."))
+
+
+def touch():
+    LAST.parent.mkdir(parents=True, exist_ok=True)
+    LAST.touch()
+
+
+def _start_watch():
+    """Detached helper that stops the server after IDLE seconds without a chat turn, so nothing keeps RAM or GPU."""
+    if IDLE <= 0:
+        return
+    kw = {"creationflags": core.NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP} if models.WIN else {"start_new_session": True}
+    subprocess.Popen([sys.executable, str(Path(__file__).with_name("cli.py")), "chat-watch", PID.read_text().strip()],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw)
+
+
+def watch(pid: str, poll=30):
+    """Runs in the helper: returns once the server is gone or has been stopped for being idle."""
+    while True:
+        time.sleep(poll)
+        if not PID.is_file() or PID.read_text().strip() != pid:
+            return  # stopped or replaced by a newer server (which has its own helper)
+        idle = time.time() - (LAST.stat().st_mtime if LAST.is_file() else 0)
+        if idle > IDLE:
+            stop_server()
+            return
 
 
 # ---------- one chat turn ----------
@@ -142,6 +172,7 @@ def turn(history: list, provider="builtin", model="", recent=(), emit=print) -> 
         if not model:
             raise RuntimeError(models.t("Kein Chat-Modell installiert (App → Modelle → Assistent).", "No chat model installed (app → Models → Assistant)."))
         emit({"status": models.t("Assistent startet …", "Assistant starting …")})
+        touch()
         start_server(model)
     elif not model:
         ids = _up(BASE[provider])
@@ -155,7 +186,11 @@ def turn(history: list, provider="builtin", model="", recent=(), emit=print) -> 
     if provider == "builtin":
         body["chat_template_kwargs"] = {"enable_thinking": False}  # Qwen3 8B: answer directly
     emit({"status": models.t("Assistent denkt …", "Assistant thinking …")})
+    if provider == "builtin":
+        touch()
     msg = _req(BASE[provider] + "/chat/completions", body)["choices"][0]["message"]
+    if provider == "builtin":
+        touch()
     msg = {k: v for k, v in msg.items() if k in ("role", "content", "tool_calls") and v}
     msg.setdefault("content", "")
     new = [msg]
