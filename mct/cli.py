@@ -4,7 +4,8 @@
   cli.py install <model-id>    -> progress lines {"file", "done", "total"}, then {"ok": true} or {"error": "..."}
   cli.py remove <model-id>     -> {"ok": true} or {"error": "..."}
   cli.py chat <req.json>       -> events {"status"|"say"|"tool"+"args"|"path"|"tool_error"}, then {"messages": [...]}
-                                  req = {"messages": [...], "provider": "builtin|lmstudio|ollama", "model": "", "recent": []}
+                                  req = {"messages": [...], "provider": "builtin|lmstudio|ollama", "model": "", "recent": [],
+                                         "web": false (true: the assistant may research on the internet)}
   cli.py chat-models <provider> -> {"models": [...]}
   cli.py chat-stop             -> {"ok": true}  (frees the GPU from the built-in chat server)
   cli.py chat-watch <pid>      -> stops the built-in chat server after MCT_IDLE_MIN idle minutes (started by chat.py)"""
@@ -56,7 +57,7 @@ def main(argv):
         elif argv[:1] == ["chat"] and len(argv) == 2:
             req = json.loads(Path(argv[1]).read_text(encoding="utf-8-sig"))
             res = {"messages": chat.turn(req["messages"], req.get("provider", "builtin"), req.get("model", ""),
-                                         req.get("recent", []), emit)}
+                                         req.get("recent", []), emit, web=bool(req.get("web")))}
         elif argv[:1] == ["chat-models"] and len(argv) == 2 and argv[1] in chat.BASE:
             res = {"models": chat.list_models(argv[1])}
         elif argv[:1] == ["chat-watch"] and len(argv) == 2:

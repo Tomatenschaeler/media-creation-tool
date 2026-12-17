@@ -57,6 +57,14 @@ def files() -> list:
     return [{"name": f.name, "mtime": f.stat().st_mtime} for f in sorted(fs, key=lambda f: f.stat().st_mtime, reverse=True)[:200]]
 
 
+def web_research() -> bool:
+    """The app's switch (Assistant > Web research) also applies to the WebUI; read per request so it takes effect at once."""
+    try:
+        return json.loads((core.HOME / "settings.json").read_text(encoding="utf-8-sig")).get("web_research") == "1"
+    except (OSError, ValueError):
+        return False
+
+
 def run_job(jid: str, req: dict):
     job = jobs[jid]
 
@@ -83,7 +91,8 @@ def run_job(jid: str, req: dict):
             elif kind == "chat":
                 msgs = chat.turn(req["messages"], req.get("provider", "builtin"), req.get("model", ""),
                                  [str(core.OUT / Path(r).name) for r in req.get("recent", []) if (core.OUT / Path(r).name).is_file()],
-                                 lambda e: emit({**e, "path": Path(e["path"]).name} if "path" in e else e))
+                                 lambda e: emit({**e, "path": Path(e["path"]).name} if "path" in e else e),
+                                 web=web_research())
                 job["result"] = {"messages": msgs}
             else:
                 raise ValueError("unknown job")

@@ -41,6 +41,9 @@ T5 = ("city96/t5-v1_1-xxl-encoder-gguf/resolve/main/t5-v1_1-xxl-encoder-Q4_K_M.g
 CLIP_L = ("comfyanonymous/flux_text_encoders/resolve/main/clip_l.safetensors", SD)
 SDXL_VAE = ("madebyollin/sdxl-vae-fp16-fix/resolve/main/sdxl.vae.safetensors", SD)
 UMT5 = ("city96/umt5-xxl-encoder-gguf/resolve/main/umt5-xxl-encoder-Q4_K_M.gguf", SD)
+FLUX2_VAE = ("Comfy-Org/flux2-klein-4B/resolve/main/split_files/vae/flux2-vae.safetensors", SD)
+QWEN_IMAGE_VAE = ("Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors", SD)
+ACE_HF = "Serveurperso/ACE-Step-1.5-GGUF/resolve/main/"
 PIPER = "rhasspy/piper-voices/resolve/main/"
 
 
@@ -63,7 +66,7 @@ CATALOG = [
      "desc": "Beste Qualität und sehr gute Schrift im Bild. Kann auch Bilder bearbeiten. 2–3 Minuten pro Bild.",
      "size": 10.5, "vram": 12, "license": "Apache-2.0", "filter": "wenig",
      "files": [("leejet/Qwen-Image-2.1-GGUF/resolve/main/qwen_image_2.1-Q4_K.gguf", SD),
-               ("Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors", SD),
+               QWEN_IMAGE_VAE,
                ("Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/Qwen3VL-8B-Instruct-Q4_K_M.gguf", SD),
                ("Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/mmproj-Qwen3VL-8B-Instruct-F16.gguf", SD)]},
     {"id": "z-image-turbo", "kinds": ["image"], "name": "Z-Image-Turbo", "family": "zimage", "default": True,
@@ -75,8 +78,22 @@ CATALOG = [
      "desc": "Neuestes FLUX, klein und schnell (4 Schritte). Erstellt und bearbeitet Bilder.",
      "size": 6.7, "vram": 8, "license": "Apache-2.0", "filter": "gefiltert",
      "files": [("leejet/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q8_0.gguf", SD),
-               ("Comfy-Org/flux2-klein-4B/resolve/main/split_files/vae/flux2-vae.safetensors", SD),
+               FLUX2_VAE,
                ("unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf", SD)]},
+    # ---- large: the best that fits 16 GB / 32 GB of graphics memory ----
+    {"id": "qwen-image-q8", "kinds": ["image", "edit"], "name": "Qwen Image 2.1 HQ", "family": "qwen", "vram": 16,
+     "desc": "Für Grafikkarten mit 16 GB: dasselbe Spitzenmodell in fast voller Genauigkeit (Q8). Feinere Details und "
+             "Schrift als die Standardfassung, erstellt und bearbeitet Bilder.",
+     "size": 17.8, "license": "Apache-2.0", "filter": "wenig",
+     "files": [("leejet/Qwen-Image-2.1-GGUF/resolve/main/qwen_image_2.1-Q8_0.gguf", SD), QWEN_IMAGE_VAE,
+               ("Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/Qwen3VL-8B-Instruct-Q8_0.gguf", SD),
+               ("Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/mmproj-Qwen3VL-8B-Instruct-F16.gguf", SD)]},
+    {"id": "flux2-dev", "kinds": ["image", "edit"], "name": "FLUX.2 dev", "family": "flux2dev", "vram": 32,
+     "desc": "Für Grafikkarten mit 32 GB: das große FLUX.2 (32 Mrd. Parameter) mit Mistral Small 3.2 als Textverständnis. "
+             "Höchste Detailtreue, erstellt und bearbeitet Bilder. Langsam; 64 GB Arbeitsspeicher empfohlen.",
+     "size": 38.7, "license": "FLUX.2 dev (nicht kommerziell)", "filter": "gefiltert",
+     "files": [("city96/FLUX.2-dev-gguf/resolve/main/flux2-dev-Q5_K_M.gguf", SD), FLUX2_VAE,
+               ("unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF/resolve/main/Mistral-Small-3.2-24B-Instruct-2506-Q4_K_M.gguf", SD)]},
     {"id": "chroma1-hd", "kinds": ["image"], "name": "Chroma1-HD", "family": "chroma",
      "desc": "Offenes FLUX-Modell ohne Inhaltsfilter im Training. Vielseitig, Kunst bis Foto.",
      "size": 8.2, "vram": 8, "license": "Apache-2.0", "filter": "offen",
@@ -128,12 +145,33 @@ CATALOG = [
      "desc": "Kleiner Assistent für PCs ohne Grafikkarte und mit 8 GB RAM. Ruft die Werkzeuge zuverlässig auf.",
      "size": 1.2, "vram": 2, "license": "Apache-2.0", "filter": "gefiltert",
      "files": [("unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf", LLM)]},
+    {"id": "qwen35-27b-chat-16gb", "kinds": ["chat"], "name": "Qwen3.5 27B (16 GB)", "family": "llm", "engine": "llama", "vram": 16,
+     "desc": "Großer Assistent für Grafikkarten mit 16 GB: deutlich klügere Antworten, Songtexte und Recherchen. "
+             "Stark komprimiert (IQ3), damit er ganz in 16 GB passt.",
+     "size": 11.5, "license": "Apache-2.0", "filter": "gefiltert",
+     "files": [("unsloth/Qwen3.5-27B-GGUF/resolve/main/Qwen3.5-27B-UD-IQ3_XXS.gguf", LLM)]},
+    {"id": "qwen35-27b-chat-32gb", "kinds": ["chat"], "name": "Qwen3.5 27B (32 GB)", "family": "llm", "engine": "llama", "vram": 32,
+     "desc": "Derselbe große Assistent in fast voller Genauigkeit (Q6) für Grafikkarten mit 32 GB: die beste Qualität im Chat.",
+     "size": 22.5, "license": "Apache-2.0", "filter": "gefiltert",
+     "files": [("unsloth/Qwen3.5-27B-GGUF/resolve/main/Qwen3.5-27B-Q6_K.gguf", LLM)]},
     # ---- audio ----
     {"id": "ace-step-1.5", "kinds": ["music"], "name": "ACE-Step 1.5", "family": "ace", "default": True, "engine": "ace",
      "desc": "Songs mit Gesang in vielen Sprachen oder instrumental, bis 3 Minuten.",
      "size": 7.7, "vram": 8, "license": "MIT", "filter": None,
      "files": [(f"Serveurperso/ACE-Step-1.5-GGUF/resolve/main/{f}", ACE) for f in
                ("acestep-5Hz-lm-4B-Q8_0.gguf", "Qwen3-Embedding-0.6B-Q8_0.gguf", "acestep-v15-turbo-Q8_0.gguf", "vae-BF16.gguf")]},
+    {"id": "ace-step-1.5-xl", "kinds": ["music"], "name": "ACE-Step 1.5 XL", "family": "ace", "engine": "ace", "vram": 16,
+     "desc": "Für Grafikkarten mit 16 GB: das doppelt so große XL-Modell (4 Mrd. Parameter). Sauberer Klang, besserer Gesang, "
+             "trotzdem schnell (8 Schritte).",
+     "size": 10.9, "license": "MIT", "filter": None,
+     "files": [(ACE_HF + f, ACE) for f in
+               ("acestep-5Hz-lm-4B-Q8_0.gguf", "Qwen3-Embedding-0.6B-Q8_0.gguf", "acestep-v15-xl-turbo-Q8_0.gguf", "vae-BF16.gguf")]},
+    {"id": "ace-step-1.5-xl-studio", "kinds": ["music"], "name": "ACE-Step 1.5 XL Studio", "family": "ace", "engine": "ace", "vram": 32,
+     "desc": "Für Grafikkarten mit 32 GB: XL-Modell in voller Genauigkeit mit der hochwertigen SFT-Fassung (50 Schritte). "
+             "Beste Musikqualität, dauert dafür einige Minuten pro Song.",
+     "size": 19.5, "license": "MIT", "filter": None, "ace": {"inference_steps": 50, "guidance_scale": 1.0, "shift": 1.0},
+     "files": [(ACE_HF + f, ACE) for f in
+               ("acestep-5Hz-lm-4B-BF16.gguf", "Qwen3-Embedding-0.6B-Q8_0.gguf", "acestep-v15-xl-sft-BF16.gguf", "vae-BF16.gguf")]},
     {"id": "ace-step-1.5-small", "kinds": ["music"], "name": "ACE-Step 1.5 klein", "family": "ace", "engine": "ace", "cpu": True, "ram": 6,
      "desc": "Kleine Fassung für PCs ohne Grafikkarte: Songs mit Gesang oder instrumental. Ohne Grafikkarte dauert ein Song "
              "viele Minuten.",
@@ -192,6 +230,17 @@ DESC_EN = {
     "qwen35-2b-chat": "Small assistant for PCs without a graphics card and with 8 GB RAM. Calls the tools reliably.",
     "ace-step-1.5-small": "Small version for PCs without a graphics card: songs with vocals or instrumental. "
                           "Without a graphics card a song takes many minutes.",
+    "qwen-image-q8": "For graphics cards with 16 GB: the same top model at almost full precision (Q8). Finer details and "
+                     "text than the standard version; creates and edits images.",
+    "flux2-dev": "For graphics cards with 32 GB: the large FLUX.2 (32 billion parameters) with Mistral Small 3.2 for "
+                 "understanding the prompt. Highest detail; creates and edits images. Slow; 64 GB RAM recommended.",
+    "qwen35-27b-chat-16gb": "Large assistant for graphics cards with 16 GB: much smarter answers, lyrics and research. "
+                            "Strongly compressed (IQ3) so it fits entirely into 16 GB.",
+    "qwen35-27b-chat-32gb": "The same large assistant at almost full precision (Q6) for graphics cards with 32 GB: the best chat quality.",
+    "ace-step-1.5-xl": "For graphics cards with 16 GB: the twice as large XL model (4 billion parameters). Cleaner sound, "
+                       "better vocals, still fast (8 steps).",
+    "ace-step-1.5-xl-studio": "For graphics cards with 32 GB: the XL model at full precision with the high-quality SFT "
+                              "version (50 steps). Best music quality; takes a few minutes per song.",
     "qwen3-tts-0.6b": "Small version for PCs without a graphics card: the same 9 voices and voice cloning, a little less natural.",
     "ace-step-1.5": "Songs with vocals in many languages or instrumental, up to 3 minutes.",
     "stable-audio-3-sfx": "Sounds and sound effects up to 30 seconds.",

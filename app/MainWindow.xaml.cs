@@ -148,6 +148,7 @@ public sealed partial class MainWindow : Window
         OutPathText.Text = outDir;
         UiLangBox.SelectedIndex = Lang.En ? 1 : 0;
         if (settings.GetValueOrDefault("webui") == "1") WebUiToggle.IsOn = true;  // starts it
+        WebResearch.IsOn = settings.GetValueOrDefault("web_research") == "1";
         LegalText.Text = T(
             "Software ohne jede Gewährleistung (MIT-Lizenz). Für alle Inhalte, die du mit diesem Programm erstellst, bist allein du verantwortlich; " +
             "die Entwickler distanzieren sich ausdrücklich von allen von Nutzern erstellten Inhalten. Halte dich an geltendes Recht und an die " +
@@ -1147,7 +1148,7 @@ public sealed partial class MainWindow : Window
         chatHistory.Add(userMsg);
         var recent = chatRecent.ToList();
         if (current != null && !recent.Contains(current.Path)) recent.Add(current.Path);  // "bearbeite das Bild" = the one on stage
-        var req = new { messages = chatHistory, provider = ChatProviderId, model = (ChatModel.SelectedItem as ComboBoxItem)?.Tag as string ?? "", recent };
+        var req = new { messages = chatHistory, provider = ChatProviderId, model = (ChatModel.SelectedItem as ComboBoxItem)?.Tag as string ?? "", recent, web = WebResearch.IsOn };
         var reqFile = Path.Combine(Path.GetTempPath(), $"mct_chat_{Environment.ProcessId}.json");
         await File.WriteAllTextAsync(reqFile, JsonSerializer.Serialize(req), new UTF8Encoding(false));
 
@@ -1348,6 +1349,8 @@ public sealed partial class MainWindow : Window
 
     Process? webUi;
     string webUrl = "";
+
+    void WebResearch_Toggled(object sender, RoutedEventArgs e) => SaveSetting("web_research", WebResearch.IsOn ? "1" : "0");
 
     void WebUiToggle_Toggled(object sender, RoutedEventArgs e)
     {

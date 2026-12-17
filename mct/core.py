@@ -52,6 +52,7 @@ def _out(prefix: str, ext: str) -> Path:
 RECIPES = {
     "qwen": (["--diffusion-model", 0, "--vae", 1, "--llm", 2, "--llm_vision", 3, "--sampling-method", "euler"], 6.0, 20, 32),
     "zimage": (["--diffusion-model", 0, "--vae", 1, "--llm", 2], 1.0, 8, 16),
+    "flux2dev": (["--diffusion-model", 0, "--vae", 1, "--llm", 2, "--sampling-method", "euler"], 1.0, 28, 16),
     "flux2klein": (["--diffusion-model", 0, "--vae", 1, "--llm", 2, "--sampling-method", "euler"], 1.0, 4, 16),
     "chroma": (["--diffusion-model", 0, "--t5xxl", 1, "--vae", 2, "--model-args", "chroma_use_dit_mask=false",
                 "--sampling-method", "euler"], 4.0, 26, 16),
@@ -286,7 +287,7 @@ def music(caption: str, lyrics: str = "[Instrumental]", seconds: int = 60, langu
     req = Path(f"{stem}.json")
     req.write_text(json.dumps({"caption": caption, "lyrics": lyrics or "[Instrumental]",
                                "duration": max(10, min(180, int(seconds))), "vocal_language": language,
-                               "inference_steps": 8, "shift": 3.0, "output_format": "mp3",
+                               "inference_steps": 8, "shift": 3.0, **models.BY_ID[mid].get("ace", {}), "output_format": "mp3",
                                "lm_model": models.file(mid, 0).name, "synth_model": models.file(mid, 2).name}), encoding="utf-8")
     mdir = HOME / "models" / "ace"
     _run([_find(ace, "ace-lm.exe"), "--models", mdir, "--request", req], 7200)  # writes <stem>0.json; long timeouts for CPU-only PCs

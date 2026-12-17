@@ -112,6 +112,9 @@ static class Lang
         ["Was soll gesprochen werden?"] = "What should be spoken?", ["Was wird in der Probe gesagt? (optional)"] = "What is said in the sample? (optional)",
         ["Wenig gefiltert"] = "Lightly filtered", ["Wie Windows"] = "Like Windows",
         ["z. B. erstelle einen Gangster-Rap-Song"] = "e.g. create a gangster rap song", ["z. B. Meine Stimme"] = "e.g. My voice",
+        ["Internet-Recherche"] = "Web research",
+        ["Der Assistent darf im Internet suchen und Webseiten lesen (Suche über DuckDuckGo, sonst Wikipedia). Aus: alles bleibt auf diesem PC."] =
+            "The assistant may search the internet and read web pages (search via DuckDuckGo, else Wikipedia). Off: everything stays on this PC.",
         ["Rechtliches"] = "Legal", ["Oberflächensprache"] = "Interface language", ["Wird nach einem Neustart der App wirksam"] = "Takes effect after restarting the app",
     };
 }

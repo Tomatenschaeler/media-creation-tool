@@ -195,6 +195,7 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="1.4*" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <ComboBox x:Name="ChatProvider" Header="Läuft über" HorizontalAlignment="Stretch" SelectionChanged="ChatProvider_SelectionChanged"
                                   ToolTipService.ToolTip="Eingebaut braucht nichts weiter. LM Studio oder Ollama, wenn du dort schon Modelle hast.">
@@ -203,6 +204,8 @@
                             <ComboBoxItem Content="Ollama" Tag="ollama" />
                         </ComboBox>
                         <ComboBox x:Name="ChatModel" Grid.Column="1" Header="Sprachmodell" HorizontalAlignment="Stretch" SelectionChanged="ChatModel_SelectionChanged" />
+                        <ToggleSwitch x:Name="WebResearch" Grid.Column="2" Header="Internet-Recherche" MinWidth="0" Toggled="WebResearch_Toggled"
+                                      ToolTipService.ToolTip="Der Assistent darf im Internet suchen und Webseiten lesen (Suche über DuckDuckGo, sonst Wikipedia). Aus: alles bleibt auf diesem PC." />
                     </Grid>
                     <ScrollViewer x:Name="ChatScroll" Grid.Row="2" Padding="0,0,8,0">
                         <StackPanel x:Name="ChatList" Spacing="10" Padding="0,4,0,8" />

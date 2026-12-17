@@ -5,13 +5,15 @@
 Create images, videos, music, sound effects and speech fully locally on your own PC (Windows, Linux, macOS).
 Use it as a native Windows app (WinUI 3), in the browser on any device in your network (WebUI) or directly in the chat of
 Claude, LM Studio and other MCP clients.
-No cloud, no account, no telemetry: nothing leaves your PC except the model downloads you start yourself.
+No cloud, no account, no telemetry: nothing leaves your PC except the model downloads you start yourself and, only if you
+switch it on, the assistant's web research.
 
 > **Disclaimer:** You alone are responsible for everything you create with this tool. The developers expressly
 > disassociate themselves from all user-generated content. See [Terms of use](TERMS.md).
 
 **The app:**
-- **Assistant:** Just type what you want, e.g. "create a gangster rap song". A small local language model picks the right tool and all settings (lyrics, style, length, prompt, image format, voice) and creates it. Each card shows the chosen settings; "Adjust in form" takes them over for fine-tuning. Runs built in (llama.cpp, Qwen3 4B/8B) or through LM Studio or Ollama.
+- **Assistant:** Just type what you want, e.g. "create a gangster rap song". A small local language model picks the right tool and all settings (lyrics, style, length, prompt, image format, voice) and creates it. Each card shows the chosen settings; "Adjust in form" takes them over for fine-tuning. Runs built in (llama.cpp, Qwen3/Qwen3.5 up to 27B) or through LM Studio or Ollama.
+- **Web research (optional):** The "Web research" switch above the chat lets the assistant search the internet and read web pages before it answers or creates something, e.g. current facts as a basis for lyrics. Off by default; it also applies to the WebUI.
 - **Create:** Describe on the left what you want, the result appears in the middle. Images can be zoomed, videos and audio play in the built-in player.
 - **History:** A filmstrip at the bottom holds everything created so far.
 - **Import and export:** Import your own images by button or drag & drop and edit them; export finished files anywhere.
@@ -22,12 +24,12 @@ No cloud, no account, no telemetry: nothing leaves your PC except the model down
 
 | What | Model | Slash command |
 | --- | --- | --- |
-| Image | Qwen Image 2.1, Z-Image-Turbo; optional FLUX.2 klein 4B, Chroma1-HD, FLUX.1 schnell, Juggernaut XL, Illustrious XL | `/generate-image` |
-| Edit image | Qwen Image 2.1; optional FLUX.2 klein 4B, FLUX.1 Kontext dev | `/edit-image` |
+| Image | Qwen Image 2.1, Z-Image-Turbo; optional Qwen Image 2.1 HQ (16 GB), FLUX.2 dev (32 GB), FLUX.2 klein 4B, Chroma1-HD, FLUX.1 schnell, Juggernaut XL, Illustrious XL | `/generate-image` |
+| Edit image | Qwen Image 2.1; optional Qwen Image 2.1 HQ, FLUX.2 dev, FLUX.2 klein 4B, FLUX.1 Kontext dev | `/edit-image` |
 | Video | Wan2.2 TI2V 5B; optional Wan2.1 1.3B | `/generate-video` |
-| Music | ACE-Step 1.5 | `/generate-music` |
+| Music | ACE-Step 1.5; optional ACE-Step 1.5 XL (16 GB), XL Studio (32 GB) | `/generate-music` |
 | Sound effect | Stable Audio 3 Small SFX | `/generate-sfx` |
-| Assistant | Qwen3 4B Instruct; optional Qwen3 4B abliterated, Qwen3 8B; or a model from LM Studio/Ollama | – |
+| Assistant | Qwen3 4B Instruct; optional Qwen3 4B abliterated, Qwen3 8B, Qwen3.5 27B (16 GB / 32 GB); or a model from LM Studio/Ollama | – |
 | Voice | Qwen3-TTS: 10 languages, 4 female + 5 male voices, voice cloning from 5–30 s of audio; Piper (fast, de/en, optional 13 more voices in 5 languages) | `/generate-speech` |
 
 **Models in the app:** Under "Models" you install and remove every model with one click, filterable by area, size (up to 5/8/12 GB) and content filter (*no content filter*, *lightly filtered*, *filtered*). Shared files (VAE, text encoders) are downloaded only once. Each card shows the model's license, which you must follow.
@@ -50,6 +52,8 @@ Remove: as an app under *Settings › Apps › Media Creation Tool* or with `uni
 
 ## Installation (Linux x64, macOS Apple Silicon)
 
+New releases are currently published for Windows only; the last Linux/macOS packages are those of v2.5.0.
+
 On Linux and macOS the interface is the WebUI (the Windows app does not exist there).
 
 1. Download `…-linux-x64.tar.gz` or `…-macos-arm64.tar.gz` from [Releases](../../releases) and unpack it.
@@ -71,6 +75,9 @@ The small MCP process for the chats also exits after 10 minutes without a reques
 Recommended: GPU with 16 GB VRAM (Vulkan: AMD, NVIDIA, Intel) and 32 GB RAM. Less works more slowly,
 because parts are offloaded to system memory.
 
+**Large models:** For image, music and the assistant there is one model each for 16 GB and for 32 GB of graphics memory
+(Qwen Image 2.1 HQ / FLUX.2 dev, ACE-Step 1.5 XL / XL Studio, Qwen3.5 27B in two sizes). The card shows the memory needed.
+
 **Without a graphics card** (e.g. an older laptop with 8 GB RAM): music, sound effects, voices and the assistant also run on
 the CPU. On the models page, turn on the "No graphics card" filter (it is on automatically when no GPU is found) and install
 the models shown there, e.g. ACE-Step 1.5 small, Stable Audio 3 SFX, Qwen3-TTS 0.6B, the Piper voices and Qwen3.5 2B as
@@ -82,4 +89,6 @@ the assistant. Expect minutes instead of seconds; images and video need a graphi
 - **Terms of use:** [TERMS.md](TERMS.md) – you are responsible for your content and must follow the law and the model licenses.
 - **Third-party software:** [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Models and most engines are downloaded from their original sources and are not distributed by this project.
 - **Privacy:** The tool collects no data and sends nothing anywhere. Downloads go directly to Hugging Face, GitHub and PyPI.
+  With web research switched on, the assistant's search queries go to DuckDuckGo (fallback: Wikipedia) and the pages it
+  reads are fetched from their sites, like a browser would. Addresses in your local network are never fetched.
 - **Trademarks:** All product names belong to their owners. This project is not affiliated with or endorsed by Anthropic, LM Studio, Ollama, Microsoft or any model provider.

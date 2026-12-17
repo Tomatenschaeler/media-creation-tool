@@ -5,13 +5,15 @@
 Bilder, Videos, Musik, Sound-Effekte und Sprache komplett lokal auf dem eigenen PC erzeugen (Windows, Linux, macOS).
 Du nutzt es als native Windows-App (WinUI 3), im Browser auf jedem Gerät in deinem Netzwerk (WebUI) oder direkt im Chat
 von Claude, LM Studio und anderen MCP-Clients.
-Keine Cloud, kein Konto, keine Telemetrie: Außer den Modell-Downloads, die du selbst startest, verlässt nichts deinen PC.
+Keine Cloud, kein Konto, keine Telemetrie: Außer den Modell-Downloads, die du selbst startest, und nur wenn du sie
+einschaltest der Internet-Recherche des Assistenten, verlässt nichts deinen PC.
 
 > **Haftungsausschluss:** Für alles, was du mit diesem Tool erstellst, bist allein du verantwortlich. Die Entwickler
 > distanzieren sich ausdrücklich von allen von Nutzern erstellten Inhalten. Siehe [Nutzungsbedingungen](TERMS.md#deutsch).
 
 **Die App:**
-- **Assistent:** Schreib einfach, was du willst, z. B. „erstelle einen Gangster-Rap-Song“. Ein kleines lokales Sprachmodell wählt das passende Werkzeug und alle Einstellungen (Songtext, Stil, Länge, Prompt, Bildformat, Stimme) und erstellt es. Jede Karte zeigt die gewählten Einstellungen; „Im Formular anpassen“ übernimmt sie zum Feinschliff. Läuft eingebaut (llama.cpp, Qwen3 4B/8B) oder über LM Studio bzw. Ollama.
+- **Assistent:** Schreib einfach, was du willst, z. B. „erstelle einen Gangster-Rap-Song“. Ein kleines lokales Sprachmodell wählt das passende Werkzeug und alle Einstellungen (Songtext, Stil, Länge, Prompt, Bildformat, Stimme) und erstellt es. Jede Karte zeigt die gewählten Einstellungen; „Im Formular anpassen“ übernimmt sie zum Feinschliff. Läuft eingebaut (llama.cpp, Qwen3/Qwen3.5 bis 27B) oder über LM Studio bzw. Ollama.
+- **Internet-Recherche (optional):** Mit dem Schalter "Internet-Recherche" über dem Chat darf der Assistent im Internet suchen und Webseiten lesen, bevor er antwortet oder etwas erstellt, z. B. aktuelle Fakten als Grundlage für Songtexte. Standardmäßig aus; gilt auch für die WebUI.
 - **Erstellen:** Links beschreibst du, was entstehen soll, in der Mitte erscheint das Ergebnis. Bilder lassen sich zoomen, Videos und Audio laufen im eingebauten Player.
 - **Verlauf:** Unten liegt ein Filmstreifen mit allem, was bisher entstanden ist.
 - **Import und Export:** Eigene Bilder importierst du per Knopf oder Drag & Drop und bearbeitest sie; fertige Dateien exportierst du an einen beliebigen Ort.
@@ -22,12 +24,12 @@ Keine Cloud, kein Konto, keine Telemetrie: Außer den Modell-Downloads, die du s
 
 | Was | Modell | Slash-Befehl |
 | --- | --- | --- |
-| Bild | Qwen Image 2.1, Z-Image-Turbo; optional FLUX.2 klein 4B, Chroma1-HD, FLUX.1 schnell, Juggernaut XL, Illustrious XL | `/generate-image` |
-| Bild bearbeiten | Qwen Image 2.1; optional FLUX.2 klein 4B, FLUX.1 Kontext dev | `/edit-image` |
+| Bild | Qwen Image 2.1, Z-Image-Turbo; optional Qwen Image 2.1 HQ (16 GB), FLUX.2 dev (32 GB), FLUX.2 klein 4B, Chroma1-HD, FLUX.1 schnell, Juggernaut XL, Illustrious XL | `/generate-image` |
+| Bild bearbeiten | Qwen Image 2.1; optional Qwen Image 2.1 HQ, FLUX.2 dev, FLUX.2 klein 4B, FLUX.1 Kontext dev | `/edit-image` |
 | Video | Wan2.2 TI2V 5B; optional Wan2.1 1.3B | `/generate-video` |
-| Musik | ACE-Step 1.5 | `/generate-music` |
+| Musik | ACE-Step 1.5; optional ACE-Step 1.5 XL (16 GB), XL Studio (32 GB) | `/generate-music` |
 | Sound-Effekt | Stable Audio 3 Small SFX | `/generate-sfx` |
-| Assistent | Qwen3 4B Instruct; optional Qwen3 4B abliterated, Qwen3 8B; oder ein Modell aus LM Studio/Ollama | – |
+| Assistent | Qwen3 4B Instruct; optional Qwen3 4B abliterated, Qwen3 8B, Qwen3.5 27B (16 GB / 32 GB); oder ein Modell aus LM Studio/Ollama | – |
 | Stimme | Qwen3-TTS: 10 Sprachen, 4 weibliche + 5 männliche Stimmen, Stimme klonen aus 5–30 s Audio; Piper (schnell, de/en, optional 13 weitere Stimmen in 5 Sprachen) | `/generate-speech` |
 
 **Modelle in der App:** Unter „Modelle“ installierst und entfernst du alle Modelle mit einem Klick, filterbar nach Bereich, Größe (bis 5/8/12 GB) und Inhaltsfilter (*ohne Inhaltsfilter*, *wenig gefiltert*, *gefiltert*). Gemeinsame Dateien (VAE, Text-Encoder) werden nur einmal geladen. Jede Karte zeigt die Lizenz des Modells, an die du dich halten musst.
@@ -50,6 +52,8 @@ Entfernen: als App unter *Einstellungen › Apps › Media Creation Tool* oder m
 
 ## Installation (Linux x64, macOS Apple Silicon)
 
+Neue Versionen erscheinen derzeit nur für Windows; die letzten Linux/macOS-Pakete sind die von v2.5.0.
+
 Unter Linux und macOS ist die WebUI die Oberfläche (die Windows-App gibt es dort nicht).
 
 1. `…-linux-x64.tar.gz` oder `…-macos-arm64.tar.gz` aus [Releases](../../releases) laden und entpacken.
@@ -71,6 +75,9 @@ Auch der kleine MCP-Prozess für die Chats beendet sich nach 10 Minuten ohne Anf
 Empfohlen: GPU mit 16 GB VRAM (Vulkan: AMD, NVIDIA, Intel) und 32 GB RAM. Weniger geht langsamer,
 weil Teile in den Arbeitsspeicher ausgelagert werden.
 
+**Große Modelle:** Für Bild, Musik und Assistent gibt es je ein Modell für 16 GB und für 32 GB Grafikspeicher
+(Qwen Image 2.1 HQ / FLUX.2 dev, ACE-Step 1.5 XL / XL Studio, Qwen3.5 27B in zwei Größen). Die Karte zeigt den nötigen Speicher.
+
 **Ohne Grafikkarte** (z. B. älterer Laptop mit 8 GB RAM): Musik, Sound-Effekte, Stimmen und der Assistent laufen auch auf dem
 Prozessor. Schalte auf der Seite „Modelle“ den Filter „Ohne Grafikkarte“ ein (ist automatisch an, wenn keine Grafikkarte
 erkannt wird) und installiere die dort gezeigten Modelle, z. B. ACE-Step 1.5 klein, Stable Audio 3 SFX, Qwen3-TTS 0.6B, die
@@ -83,4 +90,6 @@ Grafikkarte.
 - **Nutzungsbedingungen:** [TERMS.md](TERMS.md#deutsch) – du bist für deine Inhalte verantwortlich und musst Gesetze und Modell-Lizenzen einhalten.
 - **Fremdsoftware:** [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Modelle und die meisten Engines werden von ihren Originalquellen geladen und nicht von diesem Projekt verbreitet.
 - **Datenschutz:** Das Tool erhebt keine Daten und sendet nichts. Downloads gehen direkt an Hugging Face, GitHub und PyPI.
+  Mit eingeschalteter Internet-Recherche gehen die Suchanfragen des Assistenten an DuckDuckGo (Ausweich: Wikipedia), und
+  gelesene Seiten werden wie im Browser von ihren Servern geladen. Adressen im eigenen Netzwerk werden nie abgerufen.
 - **Marken:** Alle Produktnamen gehören ihren Inhabern. Dieses Projekt steht in keiner Verbindung zu Anthropic, LM Studio, Ollama, Microsoft oder den Modellanbietern und wird von ihnen nicht unterstützt.

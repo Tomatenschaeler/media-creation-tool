@@ -82,6 +82,7 @@ jobs:
 
   # Linux (x64, Vulkan + all CPU variants) and macOS (Apple Silicon, Metal): engines plus WebUI, no desktop app
   build-unix:
+    if: false   # paused on request: no new Linux/macOS releases for now (set to true or remove to build them again)
     strategy:
       fail-fast: false
       matrix:
