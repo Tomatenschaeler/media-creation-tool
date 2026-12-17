@@ -38,7 +38,7 @@ No cloud, no account, no telemetry: nothing leaves your PC except the model down
 
 1. Download the zip from [Releases](../../releases) – `…-en-…` for English, `…-de-…` for German – and unzip it where it should stay (e.g. `D:\media-creation-tool`).
 2. Double-click `install.bat`, accept the terms and choose:
-   - **As a normal app:** shortcuts on the desktop and in the Start menu, an entry under *Settings › Apps* (uninstall there); Claude Desktop, Claude Code and LM Studio are connected.
+   - **As a normal app:** installed to `%LOCALAPPDATA%\Programs\Media Creation Tool`; the downloaded folder can be deleted afterwards (models and results from an earlier install in it are moved along). Shortcuts on the desktop and in the Start menu, an entry under *Settings › Apps* (uninstall there); Claude Desktop, Claude Code and LM Studio are connected.
    - **This folder only:** nothing is created outside the folder. Start with `Media Creation Tool.bat`. Delete the folder and everything is gone.
 
 The installer downloads no models; you choose them afterwards in the app under "Models" (0.3–11 GB each; the ones marked "Recommended" total about 39 GB).

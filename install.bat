@@ -1,5 +1,6 @@
 @echo off
-rem Media Creation Tool installer: everything (Python, engines, models) goes into this folder.
+rem Media Creation Tool installer. "This folder only": everything (Python, engines, models) stays in this folder.
+rem "Normal app": setup.py copies the program to %LOCALAPPDATA%\Programs\Media Creation Tool and runs this file there.
 rem Usage: install.bat [--accept-licenses] [--app | --portable] [--uninstall]
 setlocal
 rem another Python's settings must not leak into ours
@@ -17,9 +18,10 @@ if not exist ".venv\Scripts\python.exe" (
 )
 tools\uv.exe pip install --python .venv\Scripts\python.exe --quiet piper-tts || goto :fail
 .venv\Scripts\python.exe setup.py %*
-pause
-exit /b %errorlevel%
+set "RC=%errorlevel%"
+if not defined MCT_NESTED pause
+exit /b %RC%
 :fail
 echo Installation fehlgeschlagen / Installation failed.
-pause
+if not defined MCT_NESTED pause
 exit /b 1

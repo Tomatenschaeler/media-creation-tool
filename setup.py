@@ -6,8 +6,9 @@ On Linux and macOS the interface is the WebUI (start-webui.sh); "app" there mean
 Claude/LM Studio connection.
 
 Two ways to install (asked on the first run, remembered in install-mode.txt):
-  app       like a normal Windows app: Start menu + desktop shortcut, entry under Settings > Apps (uninstall there),
-            connected to Claude Desktop, Claude Code and LM Studio.
+  app       like a normal Windows app: copied to %LOCALAPPDATA%\Programs\Media Creation Tool and installed there, so the
+            downloaded folder can be deleted afterwards. Start menu + desktop shortcut, entry under Settings > Apps
+            (uninstall there), connected to Claude Desktop, Claude Code and LM Studio.
   portable  nothing outside this folder: start with "Media Creation Tool.bat". Delete the folder and everything is gone.
 Installs no models: they are installed from the app (Modelle). Idempotent: run it again to update or switch modes.
 """
@@ -23,6 +24,13 @@ EXE = HOME / "gui" / "MediaCreationTool.exe"
 DESKTOP = Path.home() / ".local" / "share" / "applications" / "media-creation-tool.desktop"  # Linux menu entry
 MODE_FILE = HOME / "install-mode.txt"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\MediaCreationTool"
+# app mode on Windows: the per-user program folder, like other apps installed without admin rights
+APP_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "Programs" / "Media Creation Tool"
+# shipped program files: replaced on every install; everything else in the folder (models, engines, results,
+# voices, settings) is user data and moves along when an install from the download folder becomes an app install
+PROGRAM = ("mct", "commands", "ace", "tts", "gui", "setup.py", "install.bat", "uninstall.bat", "Media Creation Tool.bat",
+           "README.md", "README.de.md", "TERMS.md", "THIRD_PARTY_NOTICES.md", "LICENSE", "lang.txt")
+LOCAL_ONLY = (".venv", "python", ".cache", "install-mode.txt", "mcp-snippet.json", "__pycache__")  # rebuilt in place
 LICENSES = """Downloaded from their original sources (this tool does not redistribute them):
   - stable-diffusion.cpp, sa3.cpp, acestep.cpp, qwentts.cpp, llama.cpp: MIT | Qwen3-TTS: Apache-2.0 | FFmpeg: GPL
   - piper-tts: GPL-3
@@ -138,6 +146,43 @@ def leave_system():
     register(True); install_commands(True); shortcuts(True); apps_entry(True)
 
 
+def same_dir(a: Path, b: Path) -> bool:
+    return os.path.normcase(str(a.resolve())) == os.path.normcase(str(b.resolve()))
+
+
+def _merge(src: Path, dst: Path):
+    """Moves src into dst; what dst already has wins (same name = same file or the newer install's copy)."""
+    if not dst.exists():
+        shutil.move(str(src), str(dst))
+    elif src.is_dir() and dst.is_dir():
+        for c in src.iterdir():
+            _merge(c, dst / c.name)
+
+
+def move_to_app_dir() -> int:
+    """App mode started from a download folder: copy the program to APP_DIR, bring existing models and results along,
+    then finish the install there. Afterwards nothing depends on this folder any more."""
+    print(models.t(f"\nKopiere das Programm nach {APP_DIR} …", f"\nCopying the program to {APP_DIR} …"))
+    subprocess.run(["taskkill", "/F", "/IM", "MediaCreationTool.exe"], capture_output=True)  # its files are locked while it runs
+    old_py = APP_DIR / ".venv" / "Scripts" / "python.exe"
+    if old_py.is_file():  # an assistant LLM of the existing install would lock its engine folder
+        subprocess.run([str(old_py), str(APP_DIR / "mct" / "cli.py"), "chat-stop"], capture_output=True)
+    APP_DIR.mkdir(parents=True, exist_ok=True)
+    for name in PROGRAM:
+        src, dst = HOME / name, APP_DIR / name
+        if not src.exists():
+            continue
+        if dst.is_dir():
+            shutil.rmtree(dst)  # no stale files of an older version
+        (shutil.copytree if src.is_dir() else shutil.copy2)(src, dst)
+    for src in HOME.iterdir():  # user data of an earlier install in this folder
+        if src.name not in PROGRAM and src.name not in LOCAL_ONLY:
+            _merge(src, APP_DIR / src.name)
+    env = dict(os.environ, MCT_NESTED="1")  # the inner install.bat must not pause; this one does
+    # relative name + cwd: a quoted path with spaces after "cmd /c" is mangled by cmd's quote rules
+    return subprocess.call(["cmd", "/c", "install.bat", "--accept-licenses", "--app"], cwd=APP_DIR, env=env)
+
+
 def ask_mode(a) -> str:
     if a.app or a.portable:
         return "app" if a.app else "portable"
@@ -145,12 +190,14 @@ def ask_mode(a) -> str:
     if a.accept_licenses:  # unattended: keep the earlier choice
         return last
     print(models.t("\nWie soll installiert werden?\n"
-          "  [1] Als normale App: Verknüpfungen auf dem Desktop und im Startmenü, Eintrag unter\n"
+          "  [1] Als normale App: wird nach %LOCALAPPDATA%\\Programs installiert, dieser Ordner kann danach\n"
+          "      gelöscht werden. Verknüpfungen auf dem Desktop und im Startmenü, Eintrag unter\n"
           "      Einstellungen > Apps (dort deinstallieren), verbunden mit Claude und LM Studio.\n"
           "  [2] Nur dieser Ordner: nichts außerhalb des Ordners. Start mit 'Media Creation Tool.bat'.\n"
           "      Ordner löschen = alles weg.",
           "\nHow should it be installed?\n"
-          "  [1] As a normal app: shortcuts on the desktop and in the Start menu, an entry under\n"
+          "  [1] As a normal app: installed to %LOCALAPPDATA%\\Programs, this folder can be deleted\n"
+          "      afterwards. Shortcuts on the desktop and in the Start menu, an entry under\n"
           "      Settings > Apps (uninstall there), connected to Claude and LM Studio.\n"
           "  [2] This folder only: nothing outside the folder. Start with 'Media Creation Tool.bat'.\n"
           "      Delete the folder = everything is gone."))
@@ -178,6 +225,13 @@ def main():
                                                 "\nAccept the terms of use and licenses and install? [y/N] ")).strip().lower() not in ("j", "y"):
         sys.exit(models.t("Abgebrochen.", "Cancelled."))
     mode = ask_mode(a)
+    if mode == "app" and models.WIN and not same_dir(HOME, APP_DIR):
+        code = move_to_app_dir()
+        if code == 0:
+            print(models.t(f"\nDieser Ordner ({HOME}) wird nicht mehr gebraucht und kann gelöscht werden.",
+                           f"\nThis folder ({HOME}) is no longer needed and can be deleted."))
+        sys.exit(code)
+    was_app = MODE_FILE.exists() and MODE_FILE.read_text().strip() == "app"
     MODE_FILE.write_text(mode)
     print(models.t(f"\nInstalliert nach {HOME} ({'als App' if mode == 'app' else 'nur dieser Ordner'}): App, Python-Umgebung, FFmpeg.",
                    f"\nInstalled to {HOME} ({'as an app' if mode == 'app' else 'this folder only'}): app, Python environment, FFmpeg."))
@@ -190,7 +244,8 @@ def main():
         register(); install_commands(); shortcuts(); apps_entry()
         start = models.t("'Media Creation Tool' auf dem Desktop oder im Startmenü", "'Media Creation Tool' on the desktop or in the Start menu")
     else:
-        leave_system()  # undo an earlier app-mode install
+        if was_app:
+            leave_system()  # undo an earlier app-mode install of this folder (not the one in the program folder)
         start = f"'Media Creation Tool.bat' in {HOME}"
     if not models.WIN:
         start = f"{HOME / 'start-webui.sh'} --open"
