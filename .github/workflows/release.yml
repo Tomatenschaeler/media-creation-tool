@@ -144,4 +144,4 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           VER="$GITHUB_REF_NAME"; [[ "$GITHUB_REF" == refs/tags/* ]] || VER="v$(tr -d ' \r\n' < VERSION)"
-          gh release create "$VER" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Media Creation Tool $VER" --generate-notes
+          gh release create "$VER" $(ls dist/*.zip dist/*.tar.gz 2>/dev/null) --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Media Creation Tool $VER" --generate-notes
