@@ -49,15 +49,16 @@ TOOLS = {
         "in generate_speech. Returns the voice id.",
         _schema({"name": S, "audio_path": S, "transcript": S}, ["name", "audio_path"])),
     "generate_sfx": (
-        lambda a: core.sfx(a["prompt"], int(a.get("seconds", 6))),
-        "Generate a sound effect locally (Stable Audio 3 Small SFX). English prompt, 1-30 s. Returns a WAV.",
-        _schema({"prompt": S, "seconds": I}, ["prompt"])),
+        lambda a: core.sfx(a["prompt"], int(a.get("seconds", 6)), a.get("model", "")),
+        "Generate a sound effect locally (Stable Audio 3). English prompt, 1-30 s (Medium models: up to 120 s). "
+        "model picks another installed sfx model. Returns a WAV.",
+        _schema({"prompt": S, "seconds": I, "model": S}, ["prompt"])),
     "generate_music": (
         lambda a: core.music(a["caption"], a.get("lyrics", "[Instrumental]"), int(a.get("seconds", 60)),
-                             a.get("language", "de")),
+                             a.get("language", "de"), a.get("model", "")),
         "Generate a song locally (ACE-Step 1.5). caption = style/mood/instruments (English), lyrics with "
         "[Verse]/[Chorus] tags or '[Instrumental]', 10-180 s. Returns an MP3.",
-        _schema({"caption": S, "lyrics": S, "seconds": I, "language": S}, ["caption"])),
+        _schema({"caption": S, "lyrics": S, "seconds": I, "language": S, "model": S}, ["caption"])),
 }
 
 # Shown as slash commands in Claude Desktop ("/" or "+" menu) and other MCP clients.

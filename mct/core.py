@@ -73,7 +73,17 @@ def _sd():
     return _find(HOME / "sd", "sd-cli.exe")
 
 
-KIND_DE = {"image": models.t("Bilder", "images"), "edit": models.t("Bildbearbeitung", "image editing"), "video": "Video", "music": models.t("Musik", "music")}
+KIND_DE = {"image": models.t("Bilder", "images"), "edit": models.t("Bildbearbeitung", "image editing"), "video": "Video",
+           "music": models.t("Musik", "music"), "sfx": models.t("Sound-Effekte", "sound effects")}
+
+
+def _chosen(kind: str) -> str:
+    """The model last picked for this area in the app (settings.json "model_<kind>"), so the chat, Claude and the
+    WebUI use it too."""
+    try:
+        return str(json.loads((HOME / "settings.json").read_text(encoding="utf-8-sig")).get("model_" + kind, ""))
+    except (OSError, ValueError):
+        return ""
 
 
 def _pick(kind: str, model: str) -> str:
@@ -86,7 +96,8 @@ def _pick(kind: str, model: str) -> str:
         if model not in have:
             raise RuntimeError(models.t(f"{models.BY_ID[model]['name']} ist nicht installiert (App → Modelle).", f"{models.BY_ID[model]['name']} is not installed (app → Models)."))
         return model
-    pick = [m["id"] for m in models.CATALOG if kind in m["kinds"] and m.get("default") and m["id"] in have] + have
+    pick = ([_chosen(kind)] if _chosen(kind) in have else []) + \
+        [m["id"] for m in models.CATALOG if kind in m["kinds"] and m.get("default") and m["id"] in have] + have
     if not pick:
         raise RuntimeError(models.t(f"Kein Modell für {KIND_DE[kind]} installiert (App → Modelle).", f"No model for {KIND_DE[kind]} installed (app → Models)."))
     return pick[0]
@@ -267,16 +278,15 @@ def _piper_speech(text: str, prefix: str) -> Path:
     return path
 
 
-def sfx(prompt: str, seconds: int = 6) -> Path:
-    m = HOME / "models" / "sfx"
+def sfx(prompt: str, seconds: int = 6, model: str = "") -> Path:
+    mid = _pick("sfx", model)
+    files = [models.file(mid, i) for i in range(len(models.BY_ID[mid]["files"]))]
+    part = lambda key: next(f for f in files if key in f.name)  # noqa: E731  each model lists its five files by role
     path = _out("sfx", "wav")
-    _run([_find(HOME / "sa3", "sa3-generate.exe"),
-          "--tok", _find(m, "t5gemma-b-b-ul2-v1.0-vocab.gguf"),
-          "--t5", _find(m, "t5gemma-b-b-ul2-encoder-0.3B-v1.0-Q8_0.gguf"),
-          "--cond", _find(m, "stable-audio-3-small-sfx-conditioner-v1.0-F32.gguf"),
-          "--dit", _find(m, "stable-audio-3-small-sfx-dit-0.5B-v1.0-Q8_0.gguf"),
-          "--same", _find(m, "stable-audio-3-small-sfx-same-s-v1.0-Q8_0.gguf"),
-          "--duration", max(1, min(30, int(seconds))), "--prompt", prompt, "--out", path], 3600)
+    _run([_find(HOME / "sa3", "sa3-generate.exe"), "--tok", part("vocab"), "--t5", part("encoder"),
+          "--cond", part("conditioner"), "--dit", part("-dit-"), "--same", part("-same-"),
+          "--duration", max(1, min(models.BY_ID[mid].get("max_seconds", 30), int(seconds))),
+          "--prompt", prompt, "--out", path], 3600)
     return path
 
 

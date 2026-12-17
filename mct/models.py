@@ -44,6 +44,8 @@ UMT5 = ("city96/umt5-xxl-encoder-gguf/resolve/main/umt5-xxl-encoder-Q4_K_M.gguf"
 FLUX2_VAE = ("Comfy-Org/flux2-klein-4B/resolve/main/split_files/vae/flux2-vae.safetensors", SD)
 QWEN_IMAGE_VAE = ("Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors", SD)
 ACE_HF = "Serveurperso/ACE-Step-1.5-GGUF/resolve/main/"
+SA3M = "thepatch/stable-audio-3-medium-GGUF/resolve/main/"
+T5G = "thepatch/t5gemma-b-b-ul2-GGUF/resolve/main/"
 PIPER = "rhasspy/piper-voices/resolve/main/"
 
 
@@ -186,6 +188,22 @@ CATALOG = [
                 "stable-audio-3-small-sfx-conditioner-v1.0-F32.gguf")]
               + [(f"thepatch/t5gemma-b-b-ul2-GGUF/resolve/main/{f}", SFX) for f in
                  ("t5gemma-b-b-ul2-encoder-0.3B-v1.0-Q8_0.gguf", "t5gemma-b-b-ul2-v1.0-vocab.gguf")]},
+    {"id": "stable-audio-3-medium", "kinds": ["sfx"], "name": "Stable Audio 3 Medium", "family": "sa3", "engine": "sa3", "vram": 8,
+     "max_seconds": 120,
+     "desc": "Großes Modell (1,5 Mrd. Parameter, dreimal so groß wie Small SFX) in voller F16-Qualität, empfohlen für 16 GB: "
+             "detailreichere, natürlichere Geräusche und Atmosphären bis 2 Minuten. Kann auch kurze Musik-Loops.",
+     "size": 4.9, "license": "Stability Community (frei bis 1 Mio. USD Umsatz)", "filter": None,
+     "files": [(SA3M + f, SFX) for f in ("stable-audio-3-medium-dit-1.5B-v1.0-F16.gguf", "stable-audio-3-medium-same-l-v1.0-F16.gguf",
+                                          "stable-audio-3-medium-conditioner-v1.0-F32.gguf")]
+              + [(T5G + f, SFX) for f in ("t5gemma-b-b-ul2-encoder-0.3B-v1.0-Q8_0.gguf", "t5gemma-b-b-ul2-v1.0-vocab.gguf")]},
+    {"id": "stable-audio-3-medium-studio", "kinds": ["sfx"], "name": "Stable Audio 3 Medium Studio", "family": "sa3", "engine": "sa3",
+     "vram": 12, "max_seconds": 120,
+     "desc": "Dasselbe große Modell ohne jede Komprimierung (F32, auch der Textversteher), für 32 GB: maximale Klangtreue, "
+             "bis 2 Minuten. Etwas langsamer als die F16-Fassung.",
+     "size": 10.1, "license": "Stability Community (frei bis 1 Mio. USD Umsatz)", "filter": None,
+     "files": [(SA3M + f, SFX) for f in ("stable-audio-3-medium-dit-1.5B-v1.0-F32.gguf", "stable-audio-3-medium-same-l-v1.0-F32.gguf",
+                                          "stable-audio-3-medium-conditioner-v1.0-F32.gguf")]
+              + [(T5G + f, SFX) for f in ("t5gemma-b-b-ul2-encoder-0.3B-v1.0-F32.gguf", "t5gemma-b-b-ul2-v1.0-vocab.gguf")]},
     {"id": "qwen3-tts", "kinds": ["voice"], "name": "Qwen3-TTS 1.7B", "family": "qwentts", "default": True, "engine": "tts",
      "desc": "9 natürliche Stimmen in 10 Sprachen und Stimmen-Klonen aus einer kurzen Aufnahme.",
      "size": 4.4, "vram": 6, "license": "Apache-2.0", "filter": None,
@@ -241,6 +259,11 @@ DESC_EN = {
                        "better vocals, still fast (8 steps).",
     "ace-step-1.5-xl-studio": "For graphics cards with 32 GB: the XL model at full precision with the high-quality SFT "
                               "version (50 steps). Best music quality; takes a few minutes per song.",
+    "stable-audio-3-medium": "Large model (1.5 billion parameters, three times the size of Small SFX) in full F16 quality, "
+                             "recommended for 16 GB: more detailed, more natural sounds and ambiences up to 2 minutes. "
+                             "Can also make short music loops.",
+    "stable-audio-3-medium-studio": "The same large model without any compression (F32, including the text encoder), for 32 GB: "
+                                    "maximum fidelity, up to 2 minutes. Somewhat slower than the F16 version.",
     "qwen3-tts-0.6b": "Small version for PCs without a graphics card: the same 9 voices and voice cloning, a little less natural.",
     "ace-step-1.5": "Songs with vocals in many languages or instrumental, up to 3 minutes.",
     "stable-audio-3-sfx": "Sounds and sound effects up to 30 seconds.",

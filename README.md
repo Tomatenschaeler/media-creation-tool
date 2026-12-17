@@ -28,7 +28,7 @@ switch it on, the assistant's web research.
 | Edit image | Qwen Image 2.1; optional Qwen Image 2.1 HQ, FLUX.2 dev, FLUX.2 klein 4B, FLUX.1 Kontext dev | `/edit-image` |
 | Video | Wan2.2 TI2V 5B; optional Wan2.1 1.3B | `/generate-video` |
 | Music | ACE-Step 1.5; optional ACE-Step 1.5 XL (16 GB), XL Studio (32 GB) | `/generate-music` |
-| Sound effect | Stable Audio 3 Small SFX | `/generate-sfx` |
+| Sound effect | Stable Audio 3 Small SFX; optional Stable Audio 3 Medium (16 GB), Medium Studio (32 GB), up to 120 s | `/generate-sfx` |
 | Assistant | Qwen3 4B Instruct; optional Qwen3 4B abliterated, Qwen3 8B, Qwen3.5 27B (16 GB / 32 GB); or a model from LM Studio/Ollama | – |
 | Voice | Qwen3-TTS: 10 languages, 4 female + 5 male voices, voice cloning from 5–30 s of audio; Piper (fast, de/en, optional 13 more voices in 5 languages) | `/generate-speech` |
 
@@ -75,8 +75,8 @@ The small MCP process for the chats also exits after 10 minutes without a reques
 Recommended: GPU with 16 GB VRAM (Vulkan: AMD, NVIDIA, Intel) and 32 GB RAM. Less works more slowly,
 because parts are offloaded to system memory.
 
-**Large models:** For image, music and the assistant there is one model each for 16 GB and for 32 GB of graphics memory
-(Qwen Image 2.1 HQ / FLUX.2 dev, ACE-Step 1.5 XL / XL Studio, Qwen3.5 27B in two sizes). The card shows the memory needed.
+**Large models:** For image, music, sound effects and the assistant there is one model each for 16 GB and for 32 GB of graphics memory
+(Qwen Image 2.1 HQ / FLUX.2 dev, ACE-Step 1.5 XL / XL Studio, Stable Audio 3 Medium / Medium Studio, Qwen3.5 27B in two sizes). The card shows the memory needed.
 
 **Without a graphics card** (e.g. an older laptop with 8 GB RAM): music, sound effects, voices and the assistant also run on
 the CPU. On the models page, turn on the "No graphics card" filter (it is on automatically when no GPU is found) and install
