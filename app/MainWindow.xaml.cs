@@ -546,8 +546,8 @@ public sealed partial class MainWindow : Window
             var text = (await stdout).Trim().Split('\n').LastOrDefault() ?? "";
             if (text.Length == 0)
             {
-                var err = (await stderr).Trim();  // a Python crash before any JSON (a killed job leaves this empty)
-                if (err.Length > 0) throw new InvalidOperationException(err.Length > 800 ? "…" + err[^800..] : err);
+                var crash = (await stderr).Trim();  // a Python crash before any JSON (a killed job leaves this empty)
+                if (crash.Length > 0) throw new InvalidOperationException(crash.Length > 800 ? "…" + crash[^800..] : crash);
                 throw new OperationCanceledException();
             }
             var doc = JsonDocument.Parse(text).RootElement.Clone();
