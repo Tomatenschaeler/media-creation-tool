@@ -8,6 +8,7 @@
                                          "web": false (true: the assistant may research on the internet)}
   cli.py chat-models <provider> -> {"models": [...]}
   cli.py chat-stop             -> {"ok": true}  (frees the GPU from the built-in chat server)
+  cli.py song-info <song> [m]  -> caption, lyrics, bpm, key of an existing song (ace-understand)
   cli.py chat-watch <pid>      -> stops the built-in chat server after MCT_IDLE_MIN idle minutes (started by chat.py)"""
 import json, shutil, sys
 from pathlib import Path
@@ -58,6 +59,9 @@ def main(argv):
             req = json.loads(Path(argv[1]).read_text(encoding="utf-8-sig"))
             res = {"messages": chat.turn(req["messages"], req.get("provider", "builtin"), req.get("model", ""),
                                          req.get("recent", []), emit, web=bool(req.get("web")))}
+        elif argv[:1] == ["song-info"] and len(argv) in (2, 3):
+            chat.stop_server()
+            res = core.song_info(argv[1], argv[2] if len(argv) == 3 else "")
         elif argv[:1] == ["chat-models"] and len(argv) == 2 and argv[1] in chat.BASE:
             res = {"models": chat.list_models(argv[1])}
         elif argv[:1] == ["chat-watch"] and len(argv) == 2:

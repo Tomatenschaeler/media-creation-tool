@@ -15,7 +15,7 @@ from tools import TOOLS  # noqa: E402
 
 KEY_FILE = models.HOME / "webui-key.txt"
 PAGE = Path(__file__).parent / "web" / "index.html"
-PATH_ARGS = ("image_path", "ref_audio", "audio_path")  # tool args that name an input file
+PATH_ARGS = ("image_path", "ref_audio", "audio_path", "song_path")  # tool args that name an input file
 MAX_UPLOAD = 200 << 20
 
 jobs, jobs_lock, gpu, fail_lock = {}, threading.Lock(), threading.Lock(), threading.Lock()
@@ -82,6 +82,10 @@ def run_job(jid: str, req: dict):
                         args[k] = str(inside_out(str(core.OUT / Path(args[k]).name)))  # the browser sends file names
                 chat.stop_server()
                 job["result"] = {"path": Path(str(fn(args))).name}
+            elif kind == "song_info":  # read lyrics and style out of an uploaded song
+                song = inside_out(str(core.OUT / Path(req["song"]).name))
+                chat.stop_server()
+                job["result"] = core.song_info(str(song), req.get("model", ""))
             elif kind == "install":
                 models.install(req["id"], lambda f, d, t: emit({"file": f, "done": d, "total": t}))
                 job["result"] = {"ok": True}

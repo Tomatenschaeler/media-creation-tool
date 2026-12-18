@@ -34,6 +34,7 @@
                 <NavigationViewItem Content="Video" Tag="video"><NavigationViewItem.Icon><FontIcon Glyph="&#xE714;" /></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItemSeparator />
                 <NavigationViewItem Content="Musik" Tag="music"><NavigationViewItem.Icon><FontIcon Glyph="&#xEC4F;" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Song bearbeiten" Tag="song"><NavigationViewItem.Icon><FontIcon Glyph="&#xE8D6;" /></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItem Content="Sound-Effekte" Tag="sfx"><NavigationViewItem.Icon><FontIcon Glyph="&#xE767;" /></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItem Content="Stimme" Tag="voice"><NavigationViewItem.Icon><FontIcon Glyph="&#xE720;" /></NavigationViewItem.Icon></NavigationViewItem>
             </NavigationView.MenuItems>
@@ -252,6 +253,9 @@
                         </AppBarButton>
                         <AppBarButton x:Name="FitThis" Label="Einpassen" Click="Fit_Click">
                             <AppBarButton.Icon><FontIcon Glyph="&#xE9A6;" /></AppBarButton.Icon>
+                        </AppBarButton>
+                        <AppBarButton x:Name="SongThis" Label="Song bearbeiten" Click="SongThis_Click">
+                            <AppBarButton.Icon><FontIcon Glyph="&#xE8D6;" /></AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton x:Name="CloneThis" Label="Als Stimm-Probe" Click="CloneThis_Click">
                             <AppBarButton.Icon><FontIcon Glyph="&#xE720;" /></AppBarButton.Icon>

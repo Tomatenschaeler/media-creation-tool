@@ -310,6 +310,86 @@ def music(caption: str, lyrics: str = "[Instrumental]", seconds: int = 60, langu
     return made[-1]
 
 
+def _song_source(src: str, tmp: Path) -> Path:
+    """ACE-Step reads WAV and MP3 only; anything else is converted with ffmpeg."""
+    path = Path(src)
+    if not path.is_file():
+        raise FileNotFoundError(models.t("Song nicht gefunden: ", "Song not found: ") + src)
+    if path.suffix.lower() in (".wav", ".mp3"):
+        return path
+    ff = _ffmpeg()
+    if not ff:
+        raise RuntimeError(models.t("ffmpeg fehlt (wird für dieses Audioformat gebraucht).", "ffmpeg is missing (needed for this audio format)."))
+    p = subprocess.run([ff, "-y", "-i", str(path), "-ac", "2", "-ar", "48000", str(tmp)], capture_output=True,
+                       creationflags=NO_WINDOW)
+    if p.returncode or not tmp.exists():
+        raise RuntimeError(models.t("Audio konnte nicht gelesen werden: ", "Could not read audio: ") + src)
+    return tmp
+
+
+def song_info(src: str, model: str = "") -> dict:
+    """Read caption, lyrics, bpm, key and language out of an existing song (ace-understand)."""
+    mid = _pick("music", model)
+    stem = _out("songinfo", "json").with_suffix("")
+    audio = _song_source(src, Path(f"{stem}.wav"))
+    req, out = Path(f"{stem}_req.json"), Path(f"{stem}.json")
+    req.write_text(json.dumps({"lm_model": models.file(mid, 0).name, "synth_model": models.file(mid, 2).name}),
+                   encoding="utf-8")
+    try:
+        _run([_find(HOME / "ace", "ace-understand.exe"), "--models", HOME / "models" / "ace", "--src-audio", audio,
+              "--request", req, "-o", out], 7200)
+        data = json.loads(out.read_text(encoding="utf-8"))
+    finally:
+        for f in (req, out, Path(f"{stem}.wav")):
+            f.unlink(missing_ok=True)
+    keep = ("caption", "lyrics", "bpm", "keyscale", "timesignature", "duration", "vocal_language")
+    return {k: data[k] for k in keep if k in data}
+
+
+def song_edit(src: str, caption: str, lyrics: str = "", how: str = "cover", closeness: float = 0.5,
+              start: float = 0, end: float = -1, language: str = "de", model: str = "") -> Path:
+    """Change an existing song (ACE-Step 1.5).
+
+    how = "cover": the whole song is sung again with new lyrics and/or style; closeness 0..1 says how much
+    of the original melody and arrangement is kept. how = "repaint": only start..end (seconds, -1 = to the end)
+    is made new, the rest stays untouched. Empty lyrics or caption are read out of the song itself."""
+    mid = _pick("music", model)
+    if not lyrics.strip() or not caption.strip():  # keep what the song already has: read it out first
+        try:
+            info = song_info(src, mid)
+        except Exception:
+            info = {}
+        lyrics = lyrics.strip() or info.get("lyrics") or "[Instrumental]"
+        caption = caption.strip() or info.get("caption") or ""
+    stem = _out("song", "json").with_suffix("")
+    audio = _song_source(src, Path(f"{stem}_src.wav"))
+    req = Path(f"{stem}.json")
+    body = {"caption": caption, "lyrics": lyrics, "vocal_language": language,
+            "inference_steps": 8, "shift": 3.0, **models.BY_ID[mid].get("ace", {}), "output_format": "mp3",
+            "lm_model": models.file(mid, 0).name, "synth_model": models.file(mid, 2).name}
+    cmd = [_find(HOME / "ace", "ace-synth.exe"), "--models", HOME / "models" / "ace", "--src-audio", audio]
+    if how == "repaint":
+        start = max(0.0, float(start))
+        end = float(end)
+        if 0 <= end <= start:
+            raise ValueError(models.t("Das Ende muss nach dem Anfang liegen.", "The end must be after the start."))
+        body.update(task_type="repaint", repainting_start=start, repainting_end=end)
+    else:
+        # cover-nofsq keeps the original's melody and timing; the same file as timbre reference keeps the sound
+        body.update(task_type="cover-nofsq", audio_cover_strength=round(max(0.05, min(1.0, float(closeness))), 2))
+        cmd += ["--ref-audio", audio]
+    req.write_text(json.dumps(body), encoding="utf-8")
+    try:
+        _run(cmd + ["--request", req], 7200)
+    finally:
+        req.unlink(missing_ok=True)
+        Path(f"{stem}_src.wav").unlink(missing_ok=True)
+    made = sorted(OUT.glob(f"{stem.name}*.mp3"))
+    if not made:
+        raise RuntimeError("no audio produced")
+    return made[-1]
+
+
 def doctor() -> dict:
     """What can be made right now (any installed model per kind)."""
     have = {k: bool(models.installed(k)) for k in ("image", "edit", "video", "sfx", "music")}

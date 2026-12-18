@@ -14,6 +14,7 @@ By installing or using Media Creation Tool ("the Software") you agree to these t
    - content that infringes copyrights, trademarks, personality or privacy rights of others;
    - non-consensual intimate imagery, or deepfakes of real persons intended to deceive, defame, harass or defraud;
    - clones of a real person's voice without that person's explicit consent;
+   - edited versions of songs or other recordings you do not hold the rights to, beyond what the law allows (e.g. private use);
    - content that incites violence or hatred, or is used for fraud, impersonation or disinformation.
 5. **Labeling.** Where required by law (e.g. the EU AI Act for deepfakes), you must disclose that content was generated or manipulated by AI.
 6. **Third-party models and software.** Models, engines and tools are third-party works with their own licenses, shown on each model card and in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Models are downloaded by you directly from their original sources (e.g. Hugging Face) and are not distributed by this project. You are responsible for complying with those licenses, including any non-commercial or acceptable-use restrictions. Some models are labeled "no content filter"; they are intended for adults only, and their outputs are your responsibility.

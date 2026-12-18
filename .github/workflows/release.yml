@@ -34,7 +34,7 @@ jobs:
         run: |
           export VULKAN_SDK="$(ls -d /c/VulkanSDK/* | tail -1)"
           cmake -B build -G "Visual Studio 17 2022" -A x64 -DGGML_VULKAN=ON -DBUILD_SHARED_LIBS=ON -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DGGML_NATIVE=OFF -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
-          cmake --build build --config Release -j 4 --target ace-lm ace-synth
+          cmake --build build --config Release -j 4 --target ace-lm ace-synth ace-understand
       - name: Build qwentts.cpp
         shell: bash
         working-directory: src-tts
@@ -47,7 +47,7 @@ jobs:
         run: |
           mkdir -p ace
           cp src-ace/LICENSE ace/LICENSE
-          cp src-ace/build/Release/ace-lm.exe src-ace/build/Release/ace-synth.exe src-ace/build/Release/*.dll ace/
+          cp src-ace/build/Release/ace-lm.exe src-ace/build/Release/ace-synth.exe src-ace/build/Release/ace-understand.exe src-ace/build/Release/*.dll ace/
           ls ace/ggml-cpu-*.dll
           out=$(./ace/ace-lm.exe 2>&1 || true); echo "$out" | head -5; echo "$out" | grep -q "Usage"
           mkdir -p tts
@@ -104,10 +104,10 @@ jobs:
           git -C src-tts checkout "$QWENTTS_COMMIT" && git -C src-tts submodule update --init --recursive
           FLAGS='-DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DGGML_NATIVE=OFF -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON ${{ matrix.cmake }}'
           cmake -S src-ace -B src-ace/build $FLAGS
-          cmake --build src-ace/build -j 4 --target ace-lm ace-synth
+          cmake --build src-ace/build -j 4 --target ace-lm ace-synth ace-understand
           cmake -S src-tts -B src-tts/build $FLAGS
           cmake --build src-tts/build -j 4 --target qwen-tts
-          for e in ace:src-ace:"ace-lm ace-synth" tts:src-tts:"qwen-tts"; do
+          for e in ace:src-ace:"ace-lm ace-synth ace-understand" tts:src-tts:"qwen-tts"; do
             dir=${e%%:*}; rest=${e#*:}; src=${rest%%:*}; bins=${rest#*:}
             mkdir -p $dir && cp $src/LICENSE $dir/
             for b in $bins; do cp "$(find $src/build -type f -name $b -perm -u+x | head -1)" $dir/; done

@@ -13,7 +13,7 @@ PORT = 8765
 BASE = {"builtin": f"http://127.0.0.1:{PORT}/v1", "lmstudio": "http://127.0.0.1:1234/v1",
         "ollama": "http://127.0.0.1:11434/v1"}
 KIND = {"generate_image": "image", "edit_image": "edit", "generate_video": "video", "generate_speech": "voice",
-        "generate_sfx": "sfx", "generate_music": "music"}
+        "generate_sfx": "sfx", "generate_music": "music", "edit_song": "music"}
 PID = models.HOME / "llama" / "server.pid"
 LAST = models.HOME / "llama" / "server.last"  # touched on every chat turn; its age is the idle time
 IDLE = float(os.environ.get("MCT_IDLE_MIN", "10")) * 60  # stop the built-in LLM after this much idle time (0 = never)
@@ -41,6 +41,9 @@ Kamera, seconds 2-5.
 gewünschtem Geschlecht/Klang aus der Stimmenliste.
 - generate_sfx: für Geräusche, Klänge und Sound-Effekte (Gewitter, Tür, Explosion, Regen ...). prompt knapp auf \
 Englisch, seconds 1-30.
+- edit_song: einen vorhandenen Song verändern. song_path = der zuletzt erstellte oder genannte Song. Neuer Songtext \
+vollständig in lyrics mit [Verse]/[Chorus]; caption beschreibt den gewünschten Stil auf Englisch. how "cover" ändert \
+den ganzen Song (closeness 0.3 = freier, 0.7 = nah am Original), how "repaint" nur den Teil start..end in Sekunden.
 """
 
 

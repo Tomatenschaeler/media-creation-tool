@@ -96,6 +96,20 @@ public sealed partial class MainWindow : Window
             ["warm lo-fi hip hop beat with soft piano and vinyl crackle",
              "epic orchestral trailer music, big drums, choir",
              "upbeat german pop song, female vocals, summer feeling"]),
+        ["song"] = new("edit_song", T("Song bearbeiten", "Edit song"), T("Importiere einen Song und ändere Text, Stil oder nur einen Teil davon. Leere Felder übernehmen, was der Song schon hat.", "Import a song and change its lyrics, style or just one part of it. Empty fields keep what the song already has."),
+            "music", T("Dauert je nach Länge 1–5 Minuten.", "Takes 1–5 minutes depending on the length."),
+            [new("song_path", "Song", "audio", ""),
+             new("how", T("Was soll neu werden?", "What should be new?"), "choice", "cover", Options: [("cover", T("Ganzer Song (neuer Text oder Stil)", "Whole song (new lyrics or style)")), ("repaint", T("Nur ein Teil (von–bis)", "Only a part (from–to)"))]),
+             new("caption", T("Stil (leer = wie das Original)", "Style (empty = like the original)"), "area", "", Placeholder: "z. B. acoustic guitar ballad, soft female vocals"),
+             new("lyrics", T("Neuer Songtext (leer = alter Text)", "New lyrics (empty = original lyrics)"), "area", "", Placeholder: "[Verse]\n…\n[Chorus]\n…"),
+             new("closeness", T("Nähe zum Original (%)", "Closeness to the original (%)"), "slider", 50.0, 5, 100),
+             new("start", T("Teil ab Sekunde", "Part from second"), "number", 0, 0, 600),
+             new("end", T("Teil bis Sekunde (-1 = bis zum Ende)", "Part to second (-1 = to the end)"), "number", -1, -1, 600),
+             new("model", T("Modell", "Model"), "model", "music"),
+             new("language", T("Gesangssprache", "Vocal language"), "choice", "de", Options: [("de", T("Deutsch", "German")), ("en", T("Englisch", "English")), ("fr", T("Französisch", "French")), ("es", T("Spanisch", "Spanish")), ("it", T("Italienisch", "Italian"))], Advanced: true)],
+            ["acoustic guitar ballad, soft female vocals",
+             "rock version with distorted electric guitars and live drums",
+             "lo-fi remix with mellow piano and vinyl crackle"]),
         ["sfx"] = new("generate_sfx", T("Sound-Effekt erstellen", "Create sound effect"), T("Beschreibe das Geräusch möglichst konkret, am besten auf Englisch.", "Describe the sound as concretely as possible."),
             "sfx", T("Dauert meist unter einer Minute.", "Usually takes less than a minute."),
             [new("prompt", T("Beschreibung", "Description"), "area", "", Placeholder: "z. B. heavy wooden door creaking open"),
@@ -281,9 +295,10 @@ public sealed partial class MainWindow : Window
                 "area" => new TextBox { Header = f.Label, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = f.Key == "lyrics" ? 96 : 132, MaxHeight = 300, PlaceholderText = f.Placeholder },
                 "choice" => MakeCombo(f),
                 "model" => MakeModelCombo(f),
-                "number" => new NumberBox { Header = f.Label, Value = Convert.ToDouble(f.Default), Minimum = f.Min, Maximum = f.Max, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact, SmallChange = f.Key == "seed" ? 1 : 32 },
+                "number" => new NumberBox { Header = f.Label, Value = Convert.ToDouble(f.Default), Minimum = f.Min, Maximum = f.Max, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact, SmallChange = f.Key is "seed" or "start" or "end" ? 1 : 32 },
                 "slider" => new Slider { Header = f.Label, Value = Convert.ToDouble(f.Default), Minimum = f.Min, Maximum = f.Max, StepFrequency = f.Max <= 5 ? 0.5 : 1, TickFrequency = f.Max <= 5 ? 1 : f.Max / 6, TickPlacement = Microsoft.UI.Xaml.Controls.Primitives.TickPlacement.Outside },
                 "image" => MakeImagePicker(f),
+                "audio" => MakeSongPicker(f),
                 _ => new TextBox { Header = f.Label, Text = f.Default.ToString() },
             };
             inputs[f.Key] = input;
@@ -300,10 +315,81 @@ public sealed partial class MainWindow : Window
                 b.Click += (_, _) => { if (inputs[mainKey] is TextBox t) { t.Text = s; t.Focus(FocusState.Programmatic); } };
                 chips.Children.Add(b);
             }
-            Form.Children.Insert(Math.Min(Form.Children.Count, md.Fields.Count(f => !f.Advanced && f.Kind is "area" or "image")), chips);
+            Form.Children.Insert(Math.Min(Form.Children.Count, md.Fields.Count(f => !f.Advanced && f.Kind is "area" or "image" or "audio")), chips);
         }
         if (advanced.Children.Count > 0)
             Form.Children.Add(new Expander { Header = T("Erweitert", "Advanced"), Content = advanced, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch });
+        if (inputs.GetValueOrDefault("how") is ComboBox how)
+        {
+            how.SelectionChanged += (_, _) => UpdateSongFields();
+            UpdateSongFields();
+        }
+    }
+
+    // Edit song: "whole song" uses the closeness slider, "only a part" the from/to seconds
+    void UpdateSongFields()
+    {
+        if (inputs.GetValueOrDefault("how") is not ComboBox how) return;
+        var part = (how.SelectedItem as ComboBoxItem)?.Tag as string == "repaint";
+        inputs["closeness"].Visibility = part ? Visibility.Collapsed : Visibility.Visible;
+        inputs["start"].Visibility = inputs["end"].Visibility = part ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    FrameworkElement MakeSongPicker(Field f)
+    {
+        var label = new TextBlock { Text = T("Noch kein Song gewählt", "No song chosen yet"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] };
+        var pick = new Button { Content = T("Song importieren …", "Import song …") };
+        var read = new Button { Content = T("Text und Stil auslesen", "Read lyrics and style"), IsEnabled = false };
+        ToolTipService.SetToolTip(read, T("Erkennt Songtext und Stil des Songs und trägt sie unten ein. Dann änderst du nur noch, was anders werden soll.", "Recognises the song's lyrics and style and fills them in below. Then you only change what should be different."));
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        buttons.Children.Add(pick);
+        buttons.Children.Add(read);
+        var right = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        right.Children.Add(label);
+        right.Children.Add(buttons);
+        var box = new Border { Width = 72, Height = 72, CornerRadius = new CornerRadius(4), Background = (Brush)Application.Current.Resources["ControlAltFillColorTertiaryBrush"],
+                               Child = new FontIcon { Glyph = "\uEC4F", FontSize = 28 } };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        row.Children.Add(box);
+        row.Children.Add(right);
+        var wrap = new StackPanel { Spacing = 6, Tag = "" };
+        wrap.Children.Add(new TextBlock { Text = f.Label });
+        wrap.Children.Add(row);
+        pick.Click += async (_, _) => { var p = await PickFileAsync(AudioExt); if (p != null) SetSongSource(wrap, p); };
+        read.Click += async (_, _) => await ReadSongAsync(wrap, read);
+        if (current?.Kind == "audio") SetSongSource(wrap, current.Path);
+        return wrap;
+    }
+
+    static void SetSongSource(StackPanel picker, string path)
+    {
+        picker.Tag = path;
+        var right = (StackPanel)((StackPanel)picker.Children[1]).Children[1];
+        ((TextBlock)right.Children[0]).Text = Path.GetFileName(path);
+        ((Button)((StackPanel)right.Children[1]).Children[1]).IsEnabled = true;
+    }
+
+    async Task ReadSongAsync(StackPanel picker, Button read)
+    {
+        if (job != null || picker.Tag is not string path || path.Length == 0) return;
+        var args = new List<string> { "song-info", path };
+        if ((inputs.GetValueOrDefault("model") as ComboBox)?.SelectedItem is ComboBoxItem { Tag: string id } && id.Length > 0) args.Add(id);
+        read.IsEnabled = false;
+        Info.IsOpen = false;
+        SetBusy(true);
+        try
+        {
+            var res = await RunCliAsync([.. args]);
+            if (res.TryGetProperty("caption", out var c) && inputs.GetValueOrDefault("caption") is TextBox ct) ct.Text = c.GetString() ?? "";
+            if (res.TryGetProperty("lyrics", out var l) && inputs.GetValueOrDefault("lyrics") is TextBox lt) lt.Text = l.GetString() ?? "";
+            if (res.TryGetProperty("vocal_language", out var v) && inputs.GetValueOrDefault("language") is ComboBox lc &&
+                lc.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == v.GetString()) is { } hit)
+                lc.SelectedItem = hit;
+            ShowInfo(InfoBarSeverity.Success, T("Song ausgelesen", "Song read"), T("Songtext und Stil stehen jetzt unten. Ändere, was anders werden soll, und klick auf Erstellen.", "Lyrics and style are now filled in below. Change what should be different and click Create."));
+        }
+        catch (OperationCanceledException) { ShowInfo(InfoBarSeverity.Informational, T("Abgebrochen", "Cancelled"), T("Der Auftrag wurde beendet.", "The job was stopped.")); }
+        catch (Exception ex) { ShowInfo(InfoBarSeverity.Error, T("Auslesen hat nicht geklappt", "Reading did not work"), ex.Message); }
+        finally { SetBusy(false); read.IsEnabled = true; }
     }
 
     static ComboBox MakeCombo(Field f)
@@ -484,7 +570,7 @@ public sealed partial class MainWindow : Window
         {
             tool = Modes[mode].Tool;
             args = CollectArgs();
-            var missing = Modes[mode].Fields.Where(f => !f.Advanced && f.Key != "lyrics" && args[f.Key] is string s && s.Length == 0).Select(f => f.Label).ToList();
+            var missing = Modes[mode].Fields.Where(f => !f.Advanced && f.Key != "lyrics" && !(mode == "song" && f.Key == "caption") && args[f.Key] is string s && s.Length == 0).Select(f => f.Label).ToList();
             if (missing.Count > 0) { ShowInfo(InfoBarSeverity.Warning, T("Bitte ausfüllen", "Please fill in"), string.Join(", ", missing)); return; }
         }
 
@@ -572,7 +658,7 @@ public sealed partial class MainWindow : Window
         ImageScroller.Visibility = AudioArt.Visibility = Player.Visibility = Visibility.Collapsed;
         StageBar.IsEnabled = true;
         EditThis.Visibility = FitThis.Visibility = current.Kind == "image" ? Visibility.Visible : Visibility.Collapsed;
-        CloneThis.Visibility = current.Kind == "audio" ? Visibility.Visible : Visibility.Collapsed;
+        CloneThis.Visibility = SongThis.Visibility = current.Kind == "audio" ? Visibility.Visible : Visibility.Collapsed;
         if (current.Kind == "image")
         {
             ImageView.Source = await LoadBitmapAsync(path, 0);
@@ -601,6 +687,8 @@ public sealed partial class MainWindow : Window
         if (hit != null && Strip.SelectedItem != hit) { Strip.SelectedItem = hit; Strip.ScrollIntoView(hit); }
         if (mode == "edit" && current.Kind == "image" && inputs.GetValueOrDefault("image_path") is StackPanel picker)
             await SetEditSourceAsync(picker, path);
+        if (mode == "song" && current.Kind == "audio" && inputs.GetValueOrDefault("song_path") is StackPanel songPicker)
+            SetSongSource(songPicker, path);
     }
 
     void FitImage()
@@ -626,6 +714,11 @@ public sealed partial class MainWindow : Window
     void EditThis_Click(object sender, RoutedEventArgs e)
     {
         Nav.SelectedItem = Nav.MenuItems.OfType<NavigationViewItem>().First(i => (string)i.Tag == "edit");
+    }
+
+    void SongThis_Click(object sender, RoutedEventArgs e)
+    {
+        Nav.SelectedItem = Nav.MenuItems.OfType<NavigationViewItem>().First(i => (string)i.Tag == "song");
     }
 
     void CloneThis_Click(object sender, RoutedEventArgs e)
@@ -680,6 +773,11 @@ public sealed partial class MainWindow : Window
                 Nav.SelectedItem = Nav.MenuItems.OfType<NavigationViewItem>().First(i => (string)i.Tag == "edit");
                 await ShowFileAsync(dst);
                 ShowInfo(InfoBarSeverity.Success, T("Bild importiert", "Image imported"), T("Beschreibe jetzt die Änderung und klick auf Erstellen.", "Now describe the change and click Create."));
+            }
+            else if (AudioExt.Contains(ext) && mode == "song" && inputs.GetValueOrDefault("song_path") is StackPanel songPicker)
+            {
+                SetSongSource(songPicker, path);
+                ShowInfo(InfoBarSeverity.Success, T("Song übernommen", "Song taken"), T("Gib neuen Text oder Stil ein oder lies den Song zuerst aus.", "Enter new lyrics or a style, or read the song out first."));
             }
             else if (AudioExt.Contains(ext))
             {
@@ -751,7 +849,7 @@ public sealed partial class MainWindow : Window
         all = files.Select(f => old.GetValueOrDefault(f.FullName) ?? new StripItem
         {
             Path = f.FullName, Kind = KindOf(f.Extension.ToLowerInvariant()),
-            Label = f.Name.Split('_')[0] switch { "image" or "img" => T("Bild", "Image"), "edit" => T("Bearbeitet", "Edited"), "video" => "Video", "music" => T("Musik", "Music"),
+            Label = f.Name.Split('_')[0] switch { "image" or "img" => T("Bild", "Image"), "edit" => T("Bearbeitet", "Edited"), "video" => "Video", "music" => T("Musik", "Music"), "song" => T("Song (verändert)", "Song (changed)"),
                 "sfx" => "Sound", "speech" => T("Stimme", "Voice"), "import" => "Import", "aufnahme" => T("Aufnahme", "Recording"), var s => s } + $" · {f.LastWriteTime:dd.MM. HH:mm}",
         }).ToList();
         ApplyStripFilter();
@@ -1031,12 +1129,14 @@ public sealed partial class MainWindow : Window
     {
         ["generate_music"] = ("Song", "", "music"), ["generate_image"] = (T("Bild", "Image"), "", "image"),
         ["edit_image"] = (T("Bildbearbeitung", "Image edit"), "", "edit"), ["generate_video"] = ("Video", "", "video"),
+        ["edit_song"] = (T("Song-Bearbeitung", "Song edit"), "\uEC4F", "song"),
         ["generate_speech"] = (T("Sprachaufnahme", "Speech"), "", "voice"), ["generate_sfx"] = (T("Sound-Effekt", "Sound effect"), "", "sfx"),
     };
     static readonly Dictionary<string, string> ArgNames = new()
     {
         ["caption"] = T("Stil", "Style"), ["lyrics"] = T("Songtext", "Lyrics"), ["seconds"] = T("Länge (s)", "Length (s)"), ["language"] = T("Gesangssprache", "Vocal language"),
         ["prompt"] = T("Beschreibung", "Description"), ["width"] = T("Breite", "Width"), ["height"] = T("Höhe", "Height"), ["quality"] = T("Qualität", "Quality"),
+        ["song_path"] = "Song", ["how"] = T("Art", "Kind"), ["closeness"] = T("Nähe", "Closeness"), ["start"] = T("ab (s)", "from (s)"), ["end"] = T("bis (s)", "to (s)"),
         ["instruction"] = T("Änderung", "Change"), ["image_path"] = T("Bild", "Image"), ["text"] = "Text", ["lang"] = T("Sprache", "Language"), ["voice"] = T("Stimme", "Voice"),
     };
     static readonly string[] ChatSamples =

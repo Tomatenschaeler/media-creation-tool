@@ -1,4 +1,4 @@
-"""The six generators with their argument schemas; shared by the MCP server, the desktop app and the CLI."""
+"""The generators with their argument schemas; shared by the MCP server, the desktop app and the CLI."""
 import core
 import models
 
@@ -8,6 +8,12 @@ S, I, N = {"type": "string"}, {"type": "integer"}, {"type": "number"}
 def _models(kind):
     ids = [m["id"] for m in models.CATALOG if kind in m["kinds"]]
     return {"type": "string", "enum": ids, "description": "optional, default = best installed model"}
+
+
+def _share(v) -> float:
+    """0..1; the app and the WebUI send a percentage (5..100)."""
+    v = float(v)
+    return v / 100 if v > 1 else v
 
 
 def _schema(props, req):
@@ -59,6 +65,18 @@ TOOLS = {
         "Generate a song locally (ACE-Step 1.5). caption = style/mood/instruments (English), lyrics with "
         "[Verse]/[Chorus] tags or '[Instrumental]', 10-180 s. Returns an MP3.",
         _schema({"caption": S, "lyrics": S, "seconds": I, "language": S, "model": S}, ["caption"])),
+    "edit_song": (
+        lambda a: core.song_edit(a["song_path"], a.get("caption", ""), a.get("lyrics", ""), a.get("how", "cover"),
+                                 _share(a.get("closeness", 0.5)), float(a.get("start", 0)), float(a.get("end", -1)),
+                                 a.get("language", "de"), a.get("model", "")),
+        "Change an existing song locally (ACE-Step 1.5). song_path = WAV/MP3/FLAC file. how='cover': the whole song "
+        "is sung again with new lyrics (with [Verse]/[Chorus] tags) and/or a new style in caption (English); "
+        "closeness 0-1 = how much of the original melody/arrangement is kept (default 0.5). how='repaint': only "
+        "start..end seconds (end -1 = to the end) are made new, the rest stays. Empty lyrics/caption keep the "
+        "song's own. Returns an MP3.",
+        _schema({"song_path": S, "caption": S, "lyrics": S, "how": S, "closeness": N,
+                 "start": N, "end": N, "language": S, "model": S},
+                ["song_path"])),
 }
 
 # Shown as slash commands in Claude Desktop ("/" or "+" menu) and other MCP clients.
@@ -80,4 +98,8 @@ PROMPTS = {
                      "Nutze das Tool generate_sfx für diesen Sound-Effekt, Beschreibung knapp auf Englisch: {r}"),
     "generate-music": ("Musik lokal generieren (ACE-Step 1.5)",
                        "Nutze das Tool generate_music für: {r}. Caption knapp auf Englisch; ohne Songtext instrumental."),
+    "edit-song": ("Song lokal verändern (neuer Text oder Stil, ACE-Step 1.5)",
+                  "Nutze das Tool edit_song: {r}. Das erste Wort ist der Pfad zum Song, der Rest die Änderung. "
+                  "Neuer Songtext kommt in lyrics (mit [Verse]/[Chorus]), Stil knapp auf Englisch in caption. "
+                  "Soll nur ein Teil neu werden, nimm how=repaint mit start/end in Sekunden."),
 }

@@ -102,6 +102,14 @@ const MODES = () => ({
     fields: [["caption", T("Stil und Stimmung", "Style and mood"), "area"], ["lyrics", T("Songtext (optional)", "Lyrics (optional)"), "area"],
              ["seconds", T("Länge (Sekunden)", "Length (seconds)"), "range", 60, false, 10, 180], ["model", T("Modell", "Model"), "model", "music"], ["language", T("Gesangssprache", "Vocal language"), "select", "de", true, LANG_OPTS()]],
     ex: ["warm lo-fi hip hop beat with soft piano", "upbeat german pop song, female vocals"] },
+  song: { tool: "edit_song", title: T("Song bearbeiten", "Edit song"), hint: T("Lade einen Song hoch und ändere Text, Stil oder nur einen Teil. Leere Felder übernehmen, was der Song schon hat.", "Upload a song and change its lyrics, style or just one part. Empty fields keep what the song already has."), kind: "music",
+    fields: [["song_path", T("Song", "Song"), "file", "audio/*"],
+             ["how", T("Was soll neu werden?", "What should be new?"), "select", "cover", false, [["cover", T("Ganzer Song (neuer Text oder Stil)", "Whole song (new lyrics or style)")], ["repaint", T("Nur ein Teil (von–bis)", "Only a part (from–to)")]]],
+             ["caption", T("Stil (leer = wie das Original)", "Style (empty = like the original)"), "area"], ["lyrics", T("Neuer Songtext (leer = alter Text)", "New lyrics (empty = original lyrics)"), "area"],
+             ["closeness", T("Nähe zum Original (%)", "Closeness to the original (%)"), "range", 50, false, 5, 100],
+             ["start", T("Teil ab Sekunde", "Part from second"), "number", 0], ["end", T("Teil bis Sekunde (-1 = Ende)", "Part to second (-1 = end)"), "number", -1],
+             ["model", T("Modell", "Model"), "model", "music"], ["language", T("Gesangssprache", "Vocal language"), "select", "de", true, LANG_OPTS()]],
+    ex: ["acoustic guitar ballad, soft female vocals", "rock version with distorted electric guitars and live drums", "lo-fi remix with mellow piano"] },
   sfx: { tool: "generate_sfx", title: T("Sound-Effekt erstellen", "Create sound effect"), hint: T("Beschreibe das Geräusch, am besten auf Englisch.", "Describe the sound."), kind: "sfx",
     fields: [["prompt", T("Beschreibung", "Description"), "area"], ["seconds", T("Länge (Sekunden, Medium bis 120)", "Length (seconds, Medium up to 120)"), "range", 6, false, 1, 120], ["model", T("Modell", "Model"), "model", "sfx"]],
     ex: ["thunder rolling in the distance with light rain", "heavy wooden door creaking open"] },
@@ -112,7 +120,7 @@ const MODES = () => ({
     ex: [] },
 });
 const PAGES = () => [["chat", T("Assistent", "Assistant")], ["image", T("Bild", "Image")], ["edit", T("Bild bearbeiten", "Edit image")], ["video", "Video"],
-  ["music", T("Musik", "Music")], ["sfx", T("Sound-Effekte", "Sound effects")], ["voice", T("Stimme", "Voice")], ["models", T("Modelle", "Models")]];
+  ["music", T("Musik", "Music")], ["song", T("Song bearbeiten", "Edit song")], ["sfx", T("Sound-Effekte", "Sound effects")], ["voice", T("Stimme", "Voice")], ["models", T("Modelle", "Models")]];
 
 function renderNav() {
   const nav = document.getElementById("nav");
@@ -168,7 +176,8 @@ function field(f) {
   }
   if (type === "voice") return $(`<label>${esc(label)}<select name="${key}"></select></label>`);
   if (type === "file") {
-    const imgs = def.startsWith("image") ? recent.filter(n => /\.(png|jpe?g|webp)$/i.test(n)) : [];
+    const imgs = def.startsWith("image") ? recent.filter(n => /\.(png|jpe?g|webp)$/i.test(n))
+      : key === "song_path" ? recent.filter(n => /\.(mp3|wav|flac|ogg|m4a)$/i.test(n)) : [];
     const l = $(`<label>${esc(label)}<select name="${key}"><option value="">${T("— keine —", "— none —")}</option>${imgs.map(n => `<option>${esc(n)}</option>`).join("")}</select>
       <input type="file" accept="${def}" style="margin-top:6px"></label>`);
     l.querySelector("input").onchange = async e => {
@@ -178,6 +187,28 @@ function field(f) {
     };
     return l;
   }
+}
+
+// Edit song: only show what fits "whole song" or "only a part", and read lyrics/style out of the chosen song
+function songExtras(form) {
+  const how = form.querySelector("[name=how]"), lab = n => form.querySelector(`[name=${n}]`).closest("label");
+  const show = (n, on) => lab(n).style.display = on ? "" : "none";
+  const sync = () => { const part = how.value === "repaint"; show("closeness", !part); show("start", part); show("end", part); };
+  how.onchange = sync; sync();
+  const read = $(`<button type="button" class="btn" style="justify-self:start;margin-bottom:8px">${T("Text und Stil auslesen", "Read lyrics and style")}</button>`);
+  lab("song_path").after(read);
+  read.onclick = async () => {
+    const song = form.querySelector("[name=song_path]").value;
+    if (!song) return alert(T("Wähle zuerst einen Song.", "Choose a song first."));
+    read.disabled = true; read.textContent = T("Liest den Song …", "Reading the song …");
+    const r = await job({ type: "song_info", song, model: form.querySelector("[name=model]").value });
+    read.disabled = false; read.textContent = T("Text und Stil auslesen", "Read lyrics and style");
+    if (r.error) return alert(r.error);
+    if (r.caption) form.querySelector("[name=caption]").value = r.caption;
+    if (r.lyrics) form.querySelector("[name=lyrics]").value = r.lyrics;
+    const lang = form.querySelector("[name=language]");
+    if (r.vocal_language && [...lang.options].some(o => o.value === r.vocal_language)) lang.value = r.vocal_language;
+  };
 }
 
 function fillVoices(form) {
@@ -202,12 +233,13 @@ function renderMode(m) {
   if (m.ex.length) {
     const chips = $(`<div class="chips"></div>`);
     for (const e of m.ex) { const c = $(`<button type="button" class="chip">${esc(e)}</button>`); c.onclick = () => form.querySelector("textarea").value = e; chips.append(c); }
-    form.querySelector("label").after(chips);
+    (form.querySelector("textarea")?.closest("label") || form.querySelector("label")).after(chips);
   }
   if (adv.children.length > 1) form.append(adv);
   const go = $(`<button class="btn acc" ${running || !have ? "disabled" : ""}>${T("Erstellen", "Create")}</button>`);
   form.append(go);
   main.append(cols);
+  if (m.tool === "edit_song") songExtras(form);
   if (form.querySelector("[name=lang]")) { form.querySelector("[name=lang]").onchange = () => fillVoices(form); fillVoices(form); }
   form.onsubmit = async e => {
     e.preventDefault();
@@ -243,7 +275,7 @@ async function loadGallery() {
 
 // ---------- assistant ----------
 const TOOLNAMES = () => ({ generate_image: T("Bild wird erstellt", "Creating image"), edit_image: T("Bild wird bearbeitet", "Editing image"),
-  generate_video: T("Video wird erstellt", "Creating video"), generate_music: T("Musik wird erstellt", "Creating music"),
+  generate_video: T("Video wird erstellt", "Creating video"), generate_music: T("Musik wird erstellt", "Creating music"), edit_song: T("Song wird verändert", "Changing the song"),
   generate_sfx: T("Sound-Effekt wird erstellt", "Creating sound effect"), generate_speech: T("Sprache wird erstellt", "Creating speech"),
   save_voice: T("Stimme wird gespeichert", "Saving voice") });
 function renderChat() {

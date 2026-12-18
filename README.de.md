@@ -28,6 +28,7 @@ einschaltest der Internet-Recherche des Assistenten, verlässt nichts deinen PC.
 | Bild bearbeiten | Qwen Image 2.1; optional Qwen Image 2.1 HQ, FLUX.2 dev, FLUX.2 klein 4B, FLUX.1 Kontext dev | `/edit-image` |
 | Video | Wan2.2 TI2V 5B; optional Wan2.1 1.3B | `/generate-video` |
 | Musik | ACE-Step 1.5; optional ACE-Step 1.5 XL (16 GB), XL Studio (32 GB) | `/generate-music` |
+| Song bearbeiten | Dieselben Musikmodelle: neuer Text oder Stil für einen importierten Song, oder nur einen Teil neu machen | `/edit-song` |
 | Sound-Effekt | Stable Audio 3 Small SFX; optional Stable Audio 3 Medium (16 GB), Medium Studio (32 GB), bis 120 s | `/generate-sfx` |
 | Assistent | Qwen3 4B Instruct; optional Qwen3 4B abliterated, Qwen3 8B, Qwen3.5 27B (16 GB / 32 GB); oder ein Modell aus LM Studio/Ollama | – |
 | Stimme | Qwen3-TTS: 10 Sprachen, 4 weibliche + 5 männliche Stimmen, Stimme klonen aus 5–30 s Audio; Piper (schnell, de/en, optional 13 weitere Stimmen in 5 Sprachen) | `/generate-speech` |
@@ -74,6 +75,11 @@ Auch der kleine MCP-Prozess für die Chats beendet sich nach 10 Minuten ohne Anf
 
 Empfohlen: GPU mit 16 GB VRAM (Vulkan: AMD, NVIDIA, Intel) und 32 GB RAM. Weniger geht langsamer,
 weil Teile in den Arbeitsspeicher ausgelagert werden.
+
+**Song bearbeiten:** Importiere auf der Seite „Song bearbeiten“ einen Song (WAV, MP3, FLAC, OGG, M4A). „Text und Stil
+auslesen“ trägt Songtext und Stil des Songs ein, dann änderst du nur, was anders werden soll. „Ganzer Song“ singt ihn mit dem
+neuen Text oder Stil neu; der Regler „Nähe zum Original“ bestimmt, wie viel von Melodie und Arrangement bleibt. „Nur ein Teil“
+macht nur die gewählten Sekunden neu und lässt den Rest unverändert. Bearbeite nur Songs, an denen du die Rechte hast.
 
 **Große Modelle:** Für Bild, Musik, Sound-Effekte und Assistent gibt es je ein Modell für 16 GB und für 32 GB Grafikspeicher
 (Qwen Image 2.1 HQ / FLUX.2 dev, ACE-Step 1.5 XL / XL Studio, Stable Audio 3 Medium / Medium Studio, Qwen3.5 27B in zwei Größen). Die Karte zeigt den nötigen Speicher.

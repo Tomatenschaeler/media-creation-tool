@@ -28,6 +28,7 @@ switch it on, the assistant's web research.
 | Edit image | Qwen Image 2.1; optional Qwen Image 2.1 HQ, FLUX.2 dev, FLUX.2 klein 4B, FLUX.1 Kontext dev | `/edit-image` |
 | Video | Wan2.2 TI2V 5B; optional Wan2.1 1.3B | `/generate-video` |
 | Music | ACE-Step 1.5; optional ACE-Step 1.5 XL (16 GB), XL Studio (32 GB) | `/generate-music` |
+| Edit song | Same music models: new lyrics or style for an imported song, or remake just one part | `/edit-song` |
 | Sound effect | Stable Audio 3 Small SFX; optional Stable Audio 3 Medium (16 GB), Medium Studio (32 GB), up to 120 s | `/generate-sfx` |
 | Assistant | Qwen3 4B Instruct; optional Qwen3 4B abliterated, Qwen3 8B, Qwen3.5 27B (16 GB / 32 GB); or a model from LM Studio/Ollama | – |
 | Voice | Qwen3-TTS: 10 languages, 4 female + 5 male voices, voice cloning from 5–30 s of audio; Piper (fast, de/en, optional 13 more voices in 5 languages) | `/generate-speech` |
@@ -74,6 +75,11 @@ The small MCP process for the chats also exits after 10 minutes without a reques
 
 Recommended: GPU with 16 GB VRAM (Vulkan: AMD, NVIDIA, Intel) and 32 GB RAM. Less works more slowly,
 because parts are offloaded to system memory.
+
+**Edit song:** Import a song (WAV, MP3, FLAC, OGG, M4A) on the "Edit song" page. "Read lyrics and style" fills in the
+song's own lyrics and style, so you only change what should be different. "Whole song" sings it again with the new lyrics or
+style; the "Closeness to the original" slider says how much of the melody and arrangement stays. "Only a part" remakes just
+the seconds you choose and leaves the rest untouched. Only edit songs you have the rights to.
 
 **Large models:** For image, music, sound effects and the assistant there is one model each for 16 GB and for 32 GB of graphics memory
 (Qwen Image 2.1 HQ / FLUX.2 dev, ACE-Step 1.5 XL / XL Studio, Stable Audio 3 Medium / Medium Studio, Qwen3.5 27B in two sizes). The card shows the memory needed.

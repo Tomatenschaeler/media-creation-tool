@@ -78,7 +78,7 @@ static class Lang
     {
         ["Abbrechen"] = "Cancel", ["Abbrechen (Esc)"] = "Cancel (Esc)", ["Alle"] = "All", ["Als Stimm-Probe"] = "Use as voice sample",
         ["Assistent"] = "Assistant", ["Aufnehmen"] = "Record", ["Ausgabeordner"] = "Output folder",
-        ["Ausgabeordner öffnen"] = "Open output folder", ["Bearbeiten"] = "Edit", ["Bild"] = "Image", ["Bild bearbeiten"] = "Edit image",
+        ["Ausgabeordner öffnen"] = "Open output folder", ["Bearbeiten"] = "Edit", ["Bild"] = "Image", ["Bild bearbeiten"] = "Edit image", ["Song bearbeiten"] = "Edit song",
         ["Bilder"] = "Images", ["Bis 12 GB"] = "Up to 12 GB", ["Bis 8 GB"] = "Up to 8 GB", ["Darstellung"] = "Appearance",
         ["Datei wählen …"] = "Choose file …", ["Dunkel"] = "Dark",
         ["Eigenes Bild oder Audio importieren (Strg+I)"] = "Import your own image or audio (Ctrl+I)", ["Eingebaut"] = "Built-in",
