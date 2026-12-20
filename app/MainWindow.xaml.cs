@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.Web.WebView2.Core;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics.Imaging;
 using Windows.Media.Capture;
@@ -30,9 +31,9 @@ public class StripItem
 {
     public string Path { get; init; } = "";
     public string Name => System.IO.Path.GetFileName(Path);
-    public string Kind { get; init; } = "";  // image | video | audio
+    public string Kind { get; init; } = "";  // image | video | audio | 3d
     public string Label { get; init; } = "";
-    public string Glyph => Kind switch { "image" => "", "video" => "", _ => "" };
+    public string Glyph => Kind switch { "3d" => "\uE7B8", "image" => "", "video" => "", _ => "" };
     public ImageSource? Thumb { get; set; }
     public override string ToString() => Label;  // name read by screen readers
 }
@@ -52,6 +53,7 @@ public sealed partial class MainWindow : Window
     static readonly string[] ImageExt = [".png", ".jpg", ".jpeg", ".webp", ".bmp"];
     static readonly string[] VideoExt = [".mp4", ".webm", ".avi"];
     static readonly string[] AudioExt = [".wav", ".mp3", ".flac", ".ogg", ".m4a"];
+    static readonly string[] Model3DExt = [".glb"];
     static readonly (string, string)[] SpeechLangs =
         [("de", T("Deutsch", "German")), ("en", T("Englisch", "English")), ("fr", T("Französisch", "French")), ("es", T("Spanisch", "Spanish")), ("it", T("Italienisch", "Italian")),
          ("pt", T("Portugiesisch", "Portuguese")), ("ru", T("Russisch", "Russian")), ("ja", T("Japanisch", "Japanese")), ("ko", T("Koreanisch", "Korean")), ("zh", T("Chinesisch", "Chinese"))];
@@ -116,6 +118,14 @@ public sealed partial class MainWindow : Window
              new("seconds", T("Länge (Sekunden, Medium bis 120)", "Length (seconds, Medium up to 120)"), "slider", 6.0, 1, 120),
              new("model", T("Modell", "Model"), "model", "sfx")],
             ["thunder rolling in the distance with light rain", "heavy wooden door creaking open slowly", "sci-fi laser gun firing three times"]),
+        ["3d"] = new("generate_3d", T("3D-Objekt erstellen", "Create 3D object"), T("Beschreibe ein Objekt oder nimm ein Bild (z. B. das Foto einer Tasse). Das Ergebnis drehst du rechts in 3D und exportierst es für Blender oder den 3D-Druck.", "Describe an object or take a picture (e.g. a photo of a cup). Rotate the result in 3D on the right and export it for Blender or 3D printing."),
+            "3d", T("Dauert je nach Modell 2–15 Minuten.", "Takes 2–15 minutes depending on the model."),
+            [new("prompt", T("Beschreibung (leer lassen, wenn du ein Bild nimmst)", "Description (leave empty when using a picture)"), "area", "", Placeholder: "z. B. a ceramic coffee mug with a handle"),
+             new("image_path", T("Oder aus einem Bild", "Or from a picture"), "image", ""),
+             new("model", T("Modell", "Model"), "model", "3d"),
+             new("texture", T("Farben und Material", "Colors and material"), "choice", "true", Options: [("true", T("Ja", "Yes")), ("false", T("Nein, nur Form (schneller)", "No, shape only (faster)"))], Advanced: true),
+             new("seed", T("Seed (-1 = zufällig)", "Seed (-1 = random)"), "number", -1, -1, int.MaxValue, Advanced: true)],
+            ["a ceramic coffee mug with a handle", "a cute cartoon fox figurine", "a medieval wooden treasure chest", "a modern desk lamp"]),
         ["voice"] = new("generate_speech", T("Stimme", "Voice"), T("Lass Text in 10 Sprachen vorlesen oder klone eine Stimme aus einer kurzen Aufnahme.", "Have text read aloud in 10 languages or clone a voice from a short recording."),
             "voice", T("Dauert etwa 20–60 Sekunden, schnelle Stimmen nur wenige.", "Takes about 20–60 seconds, fast voices only a few."), [], []),
     };
@@ -199,7 +209,7 @@ public sealed partial class MainWindow : Window
             ReloadVoices();
             var st = status.GetProperty("status");
             var names = new Dictionary<string, string> { ["image"] = T("Bilder", "Images"), ["edit"] = T("Bild bearbeiten", "Edit image"),
-                ["video"] = "Video", ["music"] = T("Musik", "Music"), ["sfx"] = T("Sound-Effekte", "Sound effects"),
+                ["video"] = "Video", ["music"] = T("Musik", "Music"), ["sfx"] = T("Sound-Effekte", "Sound effects"), ["3d"] = T("3D-Objekte", "3D objects"),
                 ["voices"] = T("Stimmen und Klonen (Qwen3-TTS)", "Voices and cloning (Qwen3-TTS)"), ["speech"] = T("Schnelle Stimmen (Piper)", "Fast voices (Piper)") };
             ModelStatus.Text = string.Join("\n", names.Select(n =>
                 $"{(st.TryGetProperty(n.Key, out var v) && v.GetBoolean() ? "✓" : T("✗ kein Modell –", "✗ no model –"))} {n.Value}")) + T("\nWeitere Modelle installierst du unter Modelle.", "\nInstall more models under Models.");
@@ -406,17 +416,22 @@ public sealed partial class MainWindow : Window
         var label = new TextBlock { Text = T("Noch kein Bild gewählt", "No image chosen yet"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] };
         var pick = new Button { Content = T("Bild importieren …", "Import image …") };
         pick.Click += (_, _) => Import_Click(this, new RoutedEventArgs());
+        var clear = new Button { Content = T("Kein Bild", "No picture"), Visibility = mode == "3d" ? Visibility.Visible : Visibility.Collapsed };
         var box = new Border { Width = 96, Height = 72, CornerRadius = new CornerRadius(4), Background = (Brush)Application.Current.Resources["ControlAltFillColorTertiaryBrush"], Child = thumb };
         var right = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         right.Children.Add(label);
-        right.Children.Add(pick);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        buttons.Children.Add(pick);
+        buttons.Children.Add(clear);
+        right.Children.Add(buttons);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         row.Children.Add(box);
         row.Children.Add(right);
         var wrap = new StackPanel { Spacing = 6, Tag = "" };
         wrap.Children.Add(new TextBlock { Text = f.Label });
         wrap.Children.Add(row);
-        if (current?.Kind == "image") _ = SetEditSourceAsync(wrap, current.Path);
+        clear.Click += (_, _) => { wrap.Tag = ""; thumb.Source = null; label.Text = T("Noch kein Bild gewählt", "No image chosen yet"); };
+        if (current?.Kind == "image" && mode != "3d") _ = SetEditSourceAsync(wrap, current.Path);
         return wrap;
     }
 
@@ -570,8 +585,9 @@ public sealed partial class MainWindow : Window
         {
             tool = Modes[mode].Tool;
             args = CollectArgs();
-            var missing = Modes[mode].Fields.Where(f => !f.Advanced && f.Key != "lyrics" && !(mode == "song" && f.Key == "caption") && args[f.Key] is string s && s.Length == 0).Select(f => f.Label).ToList();
+            var missing = Modes[mode].Fields.Where(f => !f.Advanced && f.Key != "lyrics" && !(mode == "song" && f.Key == "caption") && mode != "3d" && args[f.Key] is string s && s.Length == 0).Select(f => f.Label).ToList();
             if (missing.Count > 0) { ShowInfo(InfoBarSeverity.Warning, T("Bitte ausfüllen", "Please fill in"), string.Join(", ", missing)); return; }
+            if (mode == "3d" && args["prompt"] is "" && args["image_path"] is "") { ShowInfo(InfoBarSeverity.Warning, T("Beschreibung oder Bild fehlt", "Description or picture missing"), T("Beschreibe ein Objekt oder wähle ein Bild.", "Describe an object or choose a picture.")); return; }
         }
 
         var argFile = Path.Combine(Path.GetTempPath(), $"mct_args_{Environment.ProcessId}.json");
@@ -655,11 +671,18 @@ public sealed partial class MainWindow : Window
                   ?? new StripItem { Path = path, Kind = KindOf(ext) };
         Player.Source = null;
         Empty.Visibility = Visibility.Collapsed;
-        ImageScroller.Visibility = AudioArt.Visibility = Player.Visibility = Visibility.Collapsed;
+        ImageScroller.Visibility = AudioArt.Visibility = Player.Visibility = Viewer3D.Visibility = Visibility.Collapsed;
         StageBar.IsEnabled = true;
+        OpenWith.Visibility = current.Kind == "3d" ? Visibility.Visible : Visibility.Collapsed;
         EditThis.Visibility = FitThis.Visibility = current.Kind == "image" ? Visibility.Visible : Visibility.Collapsed;
         CloneThis.Visibility = SongThis.Visibility = current.Kind == "audio" ? Visibility.Visible : Visibility.Collapsed;
-        if (current.Kind == "image")
+        if (current.Kind == "3d")
+        {
+            Viewer3D.Visibility = Visibility.Visible;
+            try { await Show3DAsync(path); }
+            catch (Exception ex) { ShowInfo(InfoBarSeverity.Error, T("3D-Ansicht nicht verfügbar", "3D view not available"), T("Die 3D-Ansicht braucht die Microsoft Edge WebView2-Laufzeit. ", "The 3D view needs the Microsoft Edge WebView2 runtime. ") + ex.Message); }
+        }
+        else if (current.Kind == "image")
         {
             ImageView.Source = await LoadBitmapAsync(path, 0);
             ImageScroller.Visibility = Visibility.Visible;
@@ -689,6 +712,55 @@ public sealed partial class MainWindow : Window
             await SetEditSourceAsync(picker, path);
         if (mode == "song" && current.Kind == "audio" && inputs.GetValueOrDefault("song_path") is StackPanel songPicker)
             SetSongSource(songPicker, path);
+    }
+
+    // ---------------- 3D view (WebView2 + <model-viewer>, the same page the WebUI uses) ----------------
+
+    bool viewerReady;
+
+    async Task Show3DAsync(string path)
+    {
+        await Viewer3D.EnsureCoreWebView2Async();
+        var core = Viewer3D.CoreWebView2;
+        if (!viewerReady)
+        {
+            // everything is served from memory under one made-up origin: no web server, no network, no CORS
+            core.AddWebResourceRequestedFilter("https://mct.app/*", CoreWebView2WebResourceContext.All);
+            core.WebResourceRequested += Viewer_WebResourceRequested;
+            core.Settings.AreDevToolsEnabled = false;
+            core.Settings.IsStatusBarEnabled = false;
+            core.Settings.AreDefaultContextMenusEnabled = false;
+            viewerReady = true;
+        }
+        var dark = Root.ActualTheme == ElementTheme.Dark;
+        Viewer3D.Source = new Uri($"https://mct.app/viewer3d.html?src={Uri.EscapeDataString("/files/" + Uri.EscapeDataString(Path.GetFileName(path)))}" +
+                                  $"&theme={(dark ? "dark" : "light")}&lang={(Lang.En ? "en" : "de")}");
+    }
+
+    void Viewer_WebResourceRequested(CoreWebView2 sender, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        var p = Uri.UnescapeDataString(new Uri(e.Request.Uri).AbsolutePath);
+        string? file = null;
+        var type = "model/gltf-binary";
+        if (p is "/viewer3d.html" or "/model-viewer.min.js")
+        {
+            file = Path.Combine(home, "mct", "web", p[1..]);
+            type = p.EndsWith(".html") ? "text/html; charset=utf-8" : "text/javascript";
+        }
+        else if (p.StartsWith("/files/"))
+            file = Path.Combine(outDir, Path.GetFileName(p[7..]));
+        if (file == null || !File.Exists(file))
+        {
+            e.Response = sender.Environment.CreateWebResourceResponse(null, 404, "Not Found", "");
+            return;
+        }
+        e.Response = sender.Environment.CreateWebResourceResponse(File.OpenRead(file).AsRandomAccessStream(), 200, "OK", $"Content-Type: {type}");
+    }
+
+    void OpenWith_Click(object sender, RoutedEventArgs e)
+    {
+        // Windows' "Open with" dialog: Blender, 3D Viewer, Paint 3D, a slicer … whatever is installed
+        if (current != null) Process.Start(new ProcessStartInfo("rundll32.exe", $"shell32.dll,OpenAs_RunDLL {current.Path}") { UseShellExecute = false });
     }
 
     void FitImage()
@@ -732,6 +804,7 @@ public sealed partial class MainWindow : Window
     async void Export_Click(object sender, RoutedEventArgs e)
     {
         if (current == null) return;
+        if (current.Kind == "3d") { await Export3DAsync(current.Path); return; }
         var ext = Path.GetExtension(current.Path);
         var picker = new FileSavePicker { SuggestedFileName = Path.GetFileNameWithoutExtension(current.Path), SuggestedStartLocation = PickerLocationId.Desktop };
         picker.FileTypeChoices.Add(ext.TrimStart('.').ToUpperInvariant(), [ext]);
@@ -740,6 +813,46 @@ public sealed partial class MainWindow : Window
         if (target == null) return;
         File.Copy(current.Path, target.Path, overwrite: true);
         ShowInfo(InfoBarSeverity.Success, T("Exportiert", "Exported"), target.Path);
+    }
+
+    async Task Export3DAsync(string src)
+    {
+        var picker = new FileSavePicker { SuggestedFileName = Path.GetFileNameWithoutExtension(src), SuggestedStartLocation = PickerLocationId.Desktop };
+        picker.FileTypeChoices.Add(T("GLB – Blender, Windows 3D-Viewer, Web", "GLB – Blender, Windows 3D Viewer, web"), [".glb"]);
+        picker.FileTypeChoices.Add(T("STL – 3D-Druck", "STL – 3D printing"), [".stl"]);
+        picker.FileTypeChoices.Add(T("3MF – 3D-Druck (PrusaSlicer, Cura, Bambu Studio)", "3MF – 3D printing (PrusaSlicer, Cura, Bambu Studio)"), [".3mf"]);
+        picker.FileTypeChoices.Add(T("OBJ – Blender, Maya, 3ds Max, Cinema 4D (mit Textur)", "OBJ – Blender, Maya, 3ds Max, Cinema 4D (with texture)"), [".obj"]);
+        picker.FileTypeChoices.Add("PLY – MeshLab, CloudCompare", [".ply"]);
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+        var target = await picker.PickSaveFileAsync();
+        if (target == null) return;
+        var fmt = Path.GetExtension(target.Path).TrimStart('.').ToLowerInvariant();
+        double size = 100;
+        if (fmt is "stl" or "3mf")
+        {
+            var box = new NumberBox { Header = T("Größe in Millimetern (längste Seite)", "Size in millimetres (longest side)"), Value = 100, Minimum = 1, Maximum = 2000,
+                                      SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline, SmallChange = 5 };
+            var text = new TextBlock { Text = T("Das Objekt wird auf die Druckplatte gestellt (Z oben) und kleine Löcher werden geschlossen. Farben gehen bei STL verloren.",
+                                                "The object is placed on the build plate (Z up) and small holes are closed. STL keeps no colors."), TextWrapping = TextWrapping.Wrap };
+            var panel = new StackPanel { Spacing = 12 };
+            panel.Children.Add(text);
+            panel.Children.Add(box);
+            var dlg = new ContentDialog { Title = T("Für den 3D-Druck", "For 3D printing"), Content = panel, PrimaryButtonText = T("Exportieren", "Export"),
+                                          CloseButtonText = T("Abbrechen", "Cancel"), DefaultButton = ContentDialogButton.Primary, XamlRoot = Root.XamlRoot };
+            if (await dlg.ShowAsync() != ContentDialogResult.Primary) return;
+            size = double.IsNaN(box.Value) ? 100 : box.Value;
+        }
+        var argFile = Path.Combine(Path.GetTempPath(), $"mct_export_{Environment.ProcessId}.json");
+        await File.WriteAllTextAsync(argFile, JsonSerializer.Serialize(new Dictionary<string, object> { ["path"] = src, ["format"] = fmt, ["dest"] = target.Path, ["size_mm"] = size }), new UTF8Encoding(false));
+        SetBusy(true);
+        try
+        {
+            var res = await RunCliAsync(["run", "export_3d", argFile]);
+            ShowInfo(InfoBarSeverity.Success, T("Exportiert", "Exported"), res.GetProperty("path").GetString() ?? target.Path);
+        }
+        catch (OperationCanceledException) { ShowInfo(InfoBarSeverity.Informational, T("Abgebrochen", "Cancelled"), T("Der Auftrag wurde beendet.", "The job was stopped.")); }
+        catch (Exception ex) { ShowInfo(InfoBarSeverity.Error, T("Export hat nicht geklappt", "Export did not work"), ex.Message); }
+        finally { SetBusy(false); File.Delete(argFile); }
     }
 
     void Reveal_Click(object sender, RoutedEventArgs e)
@@ -766,7 +879,14 @@ public sealed partial class MainWindow : Window
         var ext = Path.GetExtension(path).ToLowerInvariant();
         try
         {
-            if (ImageExt.Contains(ext))
+            if (ImageExt.Contains(ext) && mode == "3d" && inputs.GetValueOrDefault("image_path") is StackPanel picker3d)
+            {
+                var dst = await ConvertToPngAsync(path);
+                await ReloadStripAsync();
+                await SetEditSourceAsync(picker3d, dst);
+                ShowInfo(InfoBarSeverity.Success, T("Bild übernommen", "Picture taken"), T("Klick auf Erstellen, um daraus ein 3D-Objekt zu machen.", "Click Create to turn it into a 3D object."));
+            }
+            else if (ImageExt.Contains(ext))
             {
                 var dst = await ConvertToPngAsync(path);  // the engine reads PNG reliably, whatever came in
                 await ReloadStripAsync();
@@ -836,26 +956,31 @@ public sealed partial class MainWindow : Window
 
     // ---------------- filmstrip ----------------
 
-    static string KindOf(string ext) => ImageExt.Contains(ext) ? "image" : VideoExt.Contains(ext) ? "video" : "audio";
+    static string KindOf(string ext) => ImageExt.Contains(ext) ? "image" : VideoExt.Contains(ext) ? "video" : Model3DExt.Contains(ext) ? "3d" : "audio";
 
     async Task ReloadStripAsync()
     {
         if (!Directory.Exists(outDir)) { all = []; ApplyStripFilter(); return; }
         var files = new DirectoryInfo(outDir).EnumerateFiles()
-            .Where(f => ImageExt.Concat(VideoExt).Concat(AudioExt).Contains(f.Extension.ToLowerInvariant()))
+            .Where(f => ImageExt.Concat(VideoExt).Concat(AudioExt).Concat(Model3DExt).Contains(f.Extension.ToLowerInvariant()))
             .Where(f => !(f.Extension == ".jpg" && VideoExt.Any(v => File.Exists(Path.ChangeExtension(f.FullName, v)))))  // video posters
             .OrderByDescending(f => f.LastWriteTime).Take(300).ToList();
         var old = all.ToDictionary(i => i.Path, StringComparer.OrdinalIgnoreCase);
         all = files.Select(f => old.GetValueOrDefault(f.FullName) ?? new StripItem
         {
             Path = f.FullName, Kind = KindOf(f.Extension.ToLowerInvariant()),
-            Label = f.Name.Split('_')[0] switch { "image" or "img" => T("Bild", "Image"), "edit" => T("Bearbeitet", "Edited"), "video" => "Video", "music" => T("Musik", "Music"), "song" => T("Song (verändert)", "Song (changed)"),
+            Label = f.Name.Split('_')[0] switch { "image" or "img" => T("Bild", "Image"), "edit" => T("Bearbeitet", "Edited"), "video" => "Video", "music" => T("Musik", "Music"), "song" => T("Song (verändert)", "Song (changed)"), "model3d" => "3D",
                 "sfx" => "Sound", "speech" => T("Stimme", "Voice"), "import" => "Import", "aufnahme" => T("Aufnahme", "Recording"), var s => s } + $" · {f.LastWriteTime:dd.MM. HH:mm}",
         }).ToList();
         ApplyStripFilter();
         foreach (var item in all.Where(i => i.Thumb == null && i.Kind != "audio").Take(60).ToList())
         {
-            var src = item.Kind == "video" ? Path.ChangeExtension(item.Path, ".jpg") : item.Path;
+            var src = item.Kind switch
+            {
+                "video" => Path.ChangeExtension(item.Path, ".jpg"),
+                "3d" => Directory.Exists(Path.Combine(outDir, ".3d")) ? Directory.EnumerateFiles(Path.Combine(outDir, ".3d"), Path.GetFileNameWithoutExtension(item.Path) + ".*").FirstOrDefault() ?? "" : "",
+                _ => item.Path,
+            };
             if (!File.Exists(src)) continue;
             try
             {
@@ -904,7 +1029,7 @@ public sealed partial class MainWindow : Window
     // ---------------- models ----------------
 
     static readonly Dictionary<string, string> KindNames = new()
-    { ["image"] = T("Bild", "Image"), ["edit"] = T("Bearbeiten", "Edit"), ["video"] = "Video", ["music"] = T("Musik", "Music"), ["sfx"] = T("Sound-Effekte", "Sound effects"), ["voice"] = T("Stimmen", "Voices"), ["chat"] = T("Assistent", "Assistant") };
+    { ["image"] = T("Bild", "Image"), ["edit"] = T("Bearbeiten", "Edit"), ["video"] = "Video", ["music"] = T("Musik", "Music"), ["sfx"] = T("Sound-Effekte", "Sound effects"), ["voice"] = T("Stimmen", "Voices"), ["chat"] = T("Assistent", "Assistant"), ["3d"] = "3D" };
     static readonly Dictionary<string, (string Text, string Brush)> FilterBadges = new()
     {
         ["offen"] = (T("Ohne Inhaltsfilter", "No content filter"), "SystemFillColorCautionBackgroundBrush"),
@@ -1130,13 +1255,14 @@ public sealed partial class MainWindow : Window
         ["generate_music"] = ("Song", "", "music"), ["generate_image"] = (T("Bild", "Image"), "", "image"),
         ["edit_image"] = (T("Bildbearbeitung", "Image edit"), "", "edit"), ["generate_video"] = ("Video", "", "video"),
         ["edit_song"] = (T("Song-Bearbeitung", "Song edit"), "\uEC4F", "song"),
+        ["generate_3d"] = (T("3D-Objekt", "3D object"), "\uE7B8", "3d"),
         ["generate_speech"] = (T("Sprachaufnahme", "Speech"), "", "voice"), ["generate_sfx"] = (T("Sound-Effekt", "Sound effect"), "", "sfx"),
     };
     static readonly Dictionary<string, string> ArgNames = new()
     {
         ["caption"] = T("Stil", "Style"), ["lyrics"] = T("Songtext", "Lyrics"), ["seconds"] = T("Länge (s)", "Length (s)"), ["language"] = T("Gesangssprache", "Vocal language"),
         ["prompt"] = T("Beschreibung", "Description"), ["width"] = T("Breite", "Width"), ["height"] = T("Höhe", "Height"), ["quality"] = T("Qualität", "Quality"),
-        ["song_path"] = "Song", ["how"] = T("Art", "Kind"), ["closeness"] = T("Nähe", "Closeness"), ["start"] = T("ab (s)", "from (s)"), ["end"] = T("bis (s)", "to (s)"),
+        ["song_path"] = "Song", ["texture"] = T("Farben", "Colors"), ["how"] = T("Art", "Kind"), ["closeness"] = T("Nähe", "Closeness"), ["start"] = T("ab (s)", "from (s)"), ["end"] = T("bis (s)", "to (s)"),
         ["instruction"] = T("Änderung", "Change"), ["image_path"] = T("Bild", "Image"), ["text"] = "Text", ["lang"] = T("Sprache", "Language"), ["voice"] = T("Stimme", "Voice"),
     };
     static readonly string[] ChatSamples =

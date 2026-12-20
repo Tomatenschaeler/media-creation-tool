@@ -65,6 +65,20 @@ TOOLS = {
         "Generate a song locally (ACE-Step 1.5). caption = style/mood/instruments (English), lyrics with "
         "[Verse]/[Chorus] tags or '[Instrumental]', 10-180 s. Returns an MP3.",
         _schema({"caption": S, "lyrics": S, "seconds": I, "language": S, "model": S}, ["caption"])),
+    "generate_3d": (
+        lambda a: core.model3d(a.get("prompt", ""), a.get("image_path", ""), a.get("quality", "best"),
+                               int(a.get("seed", -1)), a.get("texture", True) not in (False, "false", "0", 0),
+                               a.get("model", "")),
+        "Make a 3D object locally (TRELLIS.2) and return a GLB with textures. Either image_path = a picture of the "
+        "object (e.g. a photo of a cup becomes a 3D cup), or prompt = a short English description of ONE object "
+        "(an image is painted first, then turned into 3D). Takes a few minutes.",
+        _schema({"prompt": S, "image_path": S, "quality": S, "seed": I, "texture": {"type": "boolean"}, "model": S}, [])),
+    "export_3d": (
+        lambda a: core.export3d(a["path"], a.get("format", "stl"), a.get("dest", ""), float(a.get("size_mm", 100))),
+        "Convert a 3D object (GLB) to another file format: stl or 3mf for 3D printing (size_mm = largest side in "
+        "millimetres, default 100), obj (Blender, Maya, 3ds Max), ply, glb. Returns the new file.",
+        _schema({"path": S, "format": {"type": "string", "enum": ["stl", "3mf", "obj", "ply", "glb"]}, "dest": S,
+                 "size_mm": N}, ["path", "format"])),
     "edit_song": (
         lambda a: core.song_edit(a["song_path"], a.get("caption", ""), a.get("lyrics", ""), a.get("how", "cover"),
                                  _share(a.get("closeness", 0.5)), float(a.get("start", 0)), float(a.get("end", -1)),
@@ -98,6 +112,10 @@ PROMPTS = {
                      "Nutze das Tool generate_sfx für diesen Sound-Effekt, Beschreibung knapp auf Englisch: {r}"),
     "generate-music": ("Musik lokal generieren (ACE-Step 1.5)",
                        "Nutze das Tool generate_music für: {r}. Caption knapp auf Englisch; ohne Songtext instrumental."),
+    "generate-3d": ("3D-Objekt lokal erstellen (TRELLIS.2), aus Text oder Bild",
+                    "Nutze das Tool generate_3d: {r}. Ist das erste Wort ein Bildpfad, setze image_path; sonst prompt "
+                    "knapp auf Englisch (ein einzelnes Objekt). Sag vorher, dass es einige Minuten dauert. Für 3D-Druck "
+                    "danach export_3d mit format stl oder 3mf."),
     "edit-song": ("Song lokal verändern (neuer Text oder Stil, ACE-Step 1.5)",
                   "Nutze das Tool edit_song: {r}. Das erste Wort ist der Pfad zum Song, der Rest die Änderung. "
                   "Neuer Songtext kommt in lyrics (mit [Verse]/[Chorus]), Stil knapp auf Englisch in caption. "

@@ -28,6 +28,7 @@ switch it on, the assistant's web research.
 | Edit image | Qwen Image 2.1; optional Qwen Image 2.1 HQ, FLUX.2 dev, FLUX.2 klein 4B, FLUX.1 Kontext dev | `/edit-image` |
 | Video | Wan2.2 TI2V 5B; optional Wan2.1 1.3B | `/generate-video` |
 | Music | ACE-Step 1.5; optional ACE-Step 1.5 XL (16 GB), XL Studio (32 GB) | `/generate-music` |
+| 3D object | TRELLIS.2 (Q8, 16 GB); optional TRELLIS.2 small (8 GB), Studio (32 GB). From a description or a picture; export GLB, OBJ, PLY, STL, 3MF | `/generate-3d` |
 | Edit song | Same music models: new lyrics or style for an imported song, or remake just one part | `/edit-song` |
 | Sound effect | Stable Audio 3 Small SFX; optional Stable Audio 3 Medium (16 GB), Medium Studio (32 GB), up to 120 s | `/generate-sfx` |
 | Assistant | Qwen3 4B Instruct; optional Qwen3 4B abliterated, Qwen3 8B, Qwen3.5 27B (16 GB / 32 GB); or a model from LM Studio/Ollama | – |
@@ -75,6 +76,14 @@ The small MCP process for the chats also exits after 10 minutes without a reques
 
 Recommended: GPU with 16 GB VRAM (Vulkan: AMD, NVIDIA, Intel) and 32 GB RAM. Less works more slowly,
 because parts are offloaded to system memory.
+
+**3D objects:** On the "3D object" page, describe an object (e.g. "a ceramic coffee mug with a handle") or take a
+picture, e.g. a photo of a cup. From a description, the image model first paints the object on a plain background, then
+TRELLIS.2 turns the picture into a textured 3D model (a few minutes). Rotate and zoom it right in the app; "Shape only" shows
+it without colors. "Export" saves it as GLB (Blender, Windows 3D Viewer), OBJ with texture (Blender, Maya, 3ds Max), PLY, or
+for 3D printing as STL or 3MF, scaled to the size you enter in millimetres and standing on the build plate. "Open with …"
+opens it directly in Blender or another installed program. Needs a graphics card with at least 8 GB. Check printed parts
+yourself before relying on them; generated shapes are not engineered for strength or safety.
 
 **Edit song:** Import a song (WAV, MP3, FLAC, OGG, M4A) on the "Edit song" page. "Read lyrics and style" fills in the
 song's own lyrics and style, so you only change what should be different. "Whole song" sings it again with the new lyrics or

@@ -15,6 +15,7 @@ By installing or using Media Creation Tool ("the Software") you agree to these t
    - non-consensual intimate imagery, or deepfakes of real persons intended to deceive, defame, harass or defraud;
    - clones of a real person's voice without that person's explicit consent;
    - edited versions of songs or other recordings you do not hold the rights to, beyond what the law allows (e.g. private use);
+   - 3D objects of weapons, weapon parts or other items whose manufacture or possession is prohibited where you live;
    - content that incites violence or hatred, or is used for fraud, impersonation or disinformation.
 5. **Labeling.** Where required by law (e.g. the EU AI Act for deepfakes), you must disclose that content was generated or manipulated by AI.
 6. **Third-party models and software.** Models, engines and tools are third-party works with their own licenses, shown on each model card and in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Models are downloaded by you directly from their original sources (e.g. Hugging Face) and are not distributed by this project. You are responsible for complying with those licenses, including any non-commercial or acceptable-use restrictions. Some models are labeled "no content filter"; they are intended for adults only, and their outputs are your responsibility.
@@ -35,6 +36,8 @@ Mit der Installation oder Nutzung von Media Creation Tool („die Software“) s
    - Inhalte, die Urheber-, Marken-, Persönlichkeits- oder Datenschutzrechte Dritter verletzen;
    - intime Darstellungen ohne Einwilligung oder Deepfakes realer Personen, die täuschen, verleumden, belästigen oder betrügen sollen;
    - Klone der Stimme einer realen Person ohne deren ausdrückliche Einwilligung;
+   - veränderte Fassungen von Songs oder anderen Aufnahmen, an denen du keine Rechte hast, soweit das Gesetz es nicht erlaubt (z. B. Privatgebrauch);
+   - 3D-Objekte von Waffen, Waffenteilen oder anderen Gegenständen, deren Herstellung oder Besitz bei dir verboten ist;
    - Inhalte, die zu Gewalt oder Hass aufstacheln oder für Betrug, Identitätstäuschung oder Desinformation genutzt werden.
 5. **Kennzeichnung.** Wo gesetzlich vorgeschrieben (z. B. nach der EU-KI-Verordnung bei Deepfakes), musst du offenlegen, dass Inhalte KI-generiert oder -verändert sind.
 6. **Modelle und Software Dritter.** Modelle, Engines und Werkzeuge sind Werke Dritter mit eigenen Lizenzen, angezeigt auf jeder Modellkarte und in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Modelle lädst du selbst direkt von ihren Originalquellen (z. B. Hugging Face); dieses Projekt verbreitet sie nicht. Du bist für die Einhaltung dieser Lizenzen verantwortlich, einschließlich nicht-kommerzieller oder Nutzungsbeschränkungen. Manche Modelle sind als „ohne Inhaltsfilter“ gekennzeichnet; sie sind nur für Erwachsene bestimmt, und ihre Ergebnisse liegen in deiner Verantwortung.

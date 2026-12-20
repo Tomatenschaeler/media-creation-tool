@@ -37,6 +37,8 @@
                 <NavigationViewItem Content="Song bearbeiten" Tag="song"><NavigationViewItem.Icon><FontIcon Glyph="&#xE8D6;" /></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItem Content="Sound-Effekte" Tag="sfx"><NavigationViewItem.Icon><FontIcon Glyph="&#xE767;" /></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItem Content="Stimme" Tag="voice"><NavigationViewItem.Icon><FontIcon Glyph="&#xE720;" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItemSeparator />
+                <NavigationViewItem Content="3D-Objekt" Tag="3d"><NavigationViewItem.Icon><FontIcon Glyph="&#xE7B8;" /></NavigationViewItem.Icon></NavigationViewItem>
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
                 <NavigationViewItem Content="Modelle" Tag="models"><NavigationViewItem.Icon><FontIcon Glyph="&#xE8F1;" /></NavigationViewItem.Icon></NavigationViewItem>
@@ -257,6 +259,10 @@
                         <AppBarButton x:Name="SongThis" Label="Song bearbeiten" Click="SongThis_Click">
                             <AppBarButton.Icon><FontIcon Glyph="&#xE8D6;" /></AppBarButton.Icon>
                         </AppBarButton>
+                        <AppBarButton x:Name="OpenWith" Label="Öffnen mit …" Click="OpenWith_Click" Visibility="Collapsed"
+                                      ToolTipService.ToolTip="In einem anderen Programm öffnen, z. B. Blender oder 3D-Viewer">
+                            <AppBarButton.Icon><FontIcon Glyph="&#xE7AC;" /></AppBarButton.Icon>
+                        </AppBarButton>
                         <AppBarButton x:Name="CloneThis" Label="Als Stimm-Probe" Click="CloneThis_Click">
                             <AppBarButton.Icon><FontIcon Glyph="&#xE720;" /></AppBarButton.Icon>
                         </AppBarButton>
@@ -280,6 +286,8 @@
 
                     <MediaPlayerElement x:Name="Player" Grid.Row="1" AreTransportControlsEnabled="True" AutoPlay="True"
                                         Stretch="Uniform" Visibility="Collapsed" />
+
+                    <WebView2 x:Name="Viewer3D" Grid.Row="1" Margin="8,0,8,0" Visibility="Collapsed" />
 
                     <StackPanel x:Name="Empty" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" MaxWidth="420">
                         <FontIcon Glyph="&#xE91B;" FontSize="48" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
@@ -311,6 +319,7 @@
                             <SelectorBarItem Text="Bilder" Tag="image" />
                             <SelectorBarItem Text="Videos" Tag="video" />
                             <SelectorBarItem Text="Audio" Tag="audio" />
+                            <SelectorBarItem Text="3D" Tag="3d" />
                         </SelectorBar>
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
                             <Button Click="Import_Click" Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Eigenes Bild oder Audio importieren (Strg+I)">

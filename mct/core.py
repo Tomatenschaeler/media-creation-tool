@@ -74,7 +74,8 @@ def _sd():
 
 
 KIND_DE = {"image": models.t("Bilder", "images"), "edit": models.t("Bildbearbeitung", "image editing"), "video": "Video",
-           "music": models.t("Musik", "music"), "sfx": models.t("Sound-Effekte", "sound effects")}
+           "music": models.t("Musik", "music"), "sfx": models.t("Sound-Effekte", "sound effects"),
+           "3d": models.t("3D-Objekte", "3D objects")}
 
 
 def _chosen(kind: str) -> str:
@@ -390,9 +391,114 @@ def song_edit(src: str, caption: str, lyrics: str = "", how: str = "cover", clos
     return made[-1]
 
 
+# ---------- 3D objects (trellis.cpp, TRELLIS.2) ----------
+
+THUMBS = OUT / ".3d"  # the picture each 3D object was made from; the app and WebUI show it as the thumbnail
+OBJECT_HINT = ("{}, a single object, isolated, centered, full view from a slight three-quarter angle, plain white "
+               "background, soft even studio lighting, sharp details, product photo")
+
+
+def model3d(prompt: str = "", image_path: str = "", quality: str = "best", seed: int = -1, texture: bool = True,
+            model: str = "", image_model: str = "") -> Path:
+    """3D object as GLB. From a picture (image_path, e.g. a photo of a cup), or from a description: then an image
+    model first paints the object on a plain background and TRELLIS.2 turns that picture into 3D."""
+    mid = _pick("3d", model)
+    if image_path:
+        src = Path(image_path)
+        if not src.is_file():
+            raise FileNotFoundError(models.t("Bild nicht gefunden: ", "Image not found: ") + image_path)
+    elif prompt.strip():
+        src = image(OBJECT_HINT.format(prompt.strip()), quality, 1024, 1024, seed, image_model)
+    else:
+        raise ValueError(models.t("Bitte ein Bild oder eine Beschreibung angeben.", "Please give a picture or a description."))
+    out = _out("model3d", "glb")
+    cmd = [_find(HOME / "trellis", "trellis-cli.exe"), src, out, "--models", models.file(mid, 0).parent,
+           "--res", models.BY_ID[mid].get("res", 1024), "--seed", seed if seed >= 0 else int(time.time()) % 100000,
+           "--webp", "off", "--require-gpu"]  # PNG textures: every viewer and Blender read them; the CPU path takes hours
+    if not texture:
+        cmd.append("--no-texture")
+    _run(cmd, 7200)
+    if not out.is_file():
+        raise RuntimeError("no 3D object produced")
+    THUMBS.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(src, THUMBS / f"{out.stem}{src.suffix.lower()}")
+    return out
+
+
+EXPORTS = {"glb": "GLB (Blender, Windows 3D Viewer, web)", "obj": "OBJ + MTL + PNG (Blender, Maya, 3ds Max, Cinema 4D)",
+           "ply": "PLY (MeshLab, CloudCompare)", "stl": "STL (3D printing)", "3mf": "3MF (3D printing)"}
+
+
+def _write_3mf(mesh, dest: Path):
+    """Minimal 3MF (core spec, millimetres): understood by PrusaSlicer, Cura, Bambu Studio, OrcaSlicer, Windows."""
+    import zipfile
+    v = "".join(f'<vertex x="{x:.4f}" y="{y:.4f}" z="{z:.4f}"/>' for x, y, z in mesh.vertices)
+    f = "".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in mesh.faces)
+    model = ('<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="en-US" '
+             'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources><object id="1" type="model">'
+             f'<mesh><vertices>{v}</vertices><triangles>{f}</triangles></mesh></object></resources>'
+             '<build><item objectid="1"/></build></model>')
+    with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/'
+                   'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-'
+                   'package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.'
+                   '3dmanufacturing-3dmodel+xml"/></Types>')
+        z.writestr("_rels/.rels", '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/'
+                   'package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.'
+                   'microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>')
+        z.writestr("3D/3dmodel.model", model)
+
+
+def export3d(src: str, fmt: str, dest: str = "", size_mm: float = 100) -> Path:
+    """Convert a GLB to another format. stl and 3mf are for 3D printing: Z up, standing on the plate, scaled so the
+    largest side is size_mm and with small holes closed. obj writes the .mtl and the texture PNG next to it."""
+    import numpy as np
+    import trimesh
+    fmt = fmt.lower().lstrip(".")
+    if fmt not in EXPORTS:
+        raise ValueError("format: " + ", ".join(EXPORTS))
+    src = Path(src)
+    out = Path(dest) if dest else src.with_suffix("." + fmt)
+    if out.suffix.lower() != "." + fmt:
+        out = out.with_suffix("." + fmt)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if fmt == "glb" and src.suffix.lower() == ".glb":
+        if out.resolve() != src.resolve():
+            shutil.copyfile(src, out)
+        return out
+    scene = trimesh.load(str(src), force="scene")
+    mesh = scene.to_geometry() if hasattr(scene, "to_geometry") else scene.dump(concatenate=True)
+    if fmt in ("stl", "3mf"):
+        solid = trimesh.Trimesh(mesh.vertices.copy(), mesh.faces.copy(), process=True)  # texture seams welded
+        solid.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [1, 0, 0]))  # glTF Y-up -> Z-up
+        trimesh.repair.fix_normals(solid)
+        trimesh.repair.fill_holes(solid)
+        solid.apply_scale(float(size_mm) / max(solid.extents.max(), 1e-9))
+        lo, hi = solid.bounds
+        solid.apply_translation([-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2]])
+        if fmt == "stl":
+            solid.export(str(out))
+        else:
+            _write_3mf(solid, out)
+    elif fmt == "obj":
+        from trimesh.exchange.obj import export_obj
+        text, files = export_obj(mesh, include_texture=True, return_texture=True, mtl_name=out.stem + ".mtl")
+        out.write_text(text, encoding="utf-8")
+        mtl = files.pop(out.stem + ".mtl", b"").decode("utf-8").replace("Kd 0.40000000 0.40000000 0.40000000",
+                                                                         "Kd 1.00000000 1.00000000 1.00000000")
+        for i, (name, data) in enumerate(files.items()):  # material_0.png -> <name>.png, so exports do not clash
+            new = f"{out.stem}{'_' + str(i) if i else ''}{Path(name).suffix}"
+            mtl = mtl.replace(name, new)
+            (out.parent / new).write_bytes(data)
+        (out.parent / (out.stem + ".mtl")).write_text(mtl, encoding="utf-8")
+    else:
+        mesh.export(str(out))
+    return out
+
+
 def doctor() -> dict:
     """What can be made right now (any installed model per kind)."""
-    have = {k: bool(models.installed(k)) for k in ("image", "edit", "video", "sfx", "music")}
+    have = {k: bool(models.installed(k)) for k in ("image", "edit", "video", "sfx", "music", "3d")}
     speech, voices_ = any(_piper_file(p) for p in models.PIPER_VOICES), bool(_qtts())
     return {"home": str(HOME), **have, "image_fast": models.is_installed("z-image-turbo"),
             "speech": speech, "voices": voices_, "voice": speech or voices_}

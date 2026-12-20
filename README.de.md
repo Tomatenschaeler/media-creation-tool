@@ -28,6 +28,7 @@ einschaltest der Internet-Recherche des Assistenten, verlässt nichts deinen PC.
 | Bild bearbeiten | Qwen Image 2.1; optional Qwen Image 2.1 HQ, FLUX.2 dev, FLUX.2 klein 4B, FLUX.1 Kontext dev | `/edit-image` |
 | Video | Wan2.2 TI2V 5B; optional Wan2.1 1.3B | `/generate-video` |
 | Musik | ACE-Step 1.5; optional ACE-Step 1.5 XL (16 GB), XL Studio (32 GB) | `/generate-music` |
+| 3D-Objekt | TRELLIS.2 (Q8, 16 GB); optional TRELLIS.2 klein (8 GB), Studio (32 GB). Aus einer Beschreibung oder einem Bild; Export als GLB, OBJ, PLY, STL, 3MF | `/generate-3d` |
 | Song bearbeiten | Dieselben Musikmodelle: neuer Text oder Stil für einen importierten Song, oder nur einen Teil neu machen | `/edit-song` |
 | Sound-Effekt | Stable Audio 3 Small SFX; optional Stable Audio 3 Medium (16 GB), Medium Studio (32 GB), bis 120 s | `/generate-sfx` |
 | Assistent | Qwen3 4B Instruct; optional Qwen3 4B abliterated, Qwen3 8B, Qwen3.5 27B (16 GB / 32 GB); oder ein Modell aus LM Studio/Ollama | – |
@@ -75,6 +76,15 @@ Auch der kleine MCP-Prozess für die Chats beendet sich nach 10 Minuten ohne Anf
 
 Empfohlen: GPU mit 16 GB VRAM (Vulkan: AMD, NVIDIA, Intel) und 32 GB RAM. Weniger geht langsamer,
 weil Teile in den Arbeitsspeicher ausgelagert werden.
+
+**3D-Objekte:** Beschreibe auf der Seite „3D-Objekt“ ein Objekt (z. B. „a ceramic coffee mug with a handle“) oder nimm
+ein Bild, etwa das Foto einer Tasse. Aus einer Beschreibung malt das Bildmodell zuerst das Objekt auf schlichtem Hintergrund,
+dann macht TRELLIS.2 daraus ein texturiertes 3D-Modell (einige Minuten). Du drehst und zoomst es direkt in der App; „Nur Form“
+zeigt es ohne Farben. „Exportieren“ speichert es als GLB (Blender, Windows 3D-Viewer), OBJ mit Textur (Blender, Maya,
+3ds Max), PLY oder für den 3D-Druck als STL oder 3MF, auf deine Größe in Millimetern skaliert und auf der Druckplatte stehend.
+„Öffnen mit …“ öffnet es direkt in Blender oder einem anderen installierten Programm. Braucht eine Grafikkarte mit mindestens
+8 GB. Prüfe gedruckte Teile selbst, bevor du dich auf sie verlässt; erzeugte Formen sind nicht auf Stabilität oder
+Sicherheit ausgelegt.
 
 **Song bearbeiten:** Importiere auf der Seite „Song bearbeiten“ einen Song (WAV, MP3, FLAC, OGG, M4A). „Text und Stil
 auslesen“ trägt Songtext und Stil des Songs ein, dann änderst du nur, was anders werden soll. „Ganzer Song“ singt ihn mit dem

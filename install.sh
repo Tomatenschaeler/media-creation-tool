@@ -18,5 +18,5 @@ if [ ! -x tools/uv ]; then
   curl -fsSL "https://github.com/astral-sh/uv/releases/latest/download/$UV.tar.gz" | tar -xz -C tools --strip-components 1 "$UV/uv"
 fi
 [ -x .venv/bin/python ] || tools/uv venv --python 3.11 --python-preference only-managed .venv
-tools/uv pip install --python .venv/bin/python --quiet piper-tts
+tools/uv pip install --python .venv/bin/python --quiet piper-tts trimesh numpy pillow
 exec .venv/bin/python setup.py "$@"

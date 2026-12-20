@@ -33,6 +33,9 @@ SA3_SUMS = {"win": "SHA256SUMS", "linux": "SHA256SUMS-linux-x64", "mac": "SHA256
 LLAMA_TAG = "b13171"  # pinned: "releases/latest" of llama.cpp does not point at the b-builds
 LLAMA_URL = f"https://github.com/ggml-org/llama.cpp/releases/download/{LLAMA_TAG}/llama-{LLAMA_TAG}-bin-" + \
     {"win": "win-vulkan-x64.zip", "linux": "ubuntu-vulkan-x64.tar.gz", "mac": "macos-arm64.tar.gz"}[PLAT]
+TRELLIS_TAG = "v0.8.1"  # trellis.cpp: TRELLIS.2 image -> 3D in C++/GGML (Vulkan)
+TRELLIS_URL = f"https://github.com/pwilkin/trellis.cpp/releases/download/{TRELLIS_TAG}/trellis-vulkan-" + \
+    {"win": "windows-x64.zip", "linux": "linux-x64.tar.gz", "mac": ""}[PLAT]
 SD_ASSET = {"win": "win-vulkan-x64.zip", "linux": "x86_64-vulkan.zip", "mac": "arm64.zip"}[PLAT]  # end of the release file name
 
 SD, SFX, TTS, ACE, LLM = "models/sd", "models/sfx", "models/tts", "models/ace", "models/llm"
@@ -47,6 +50,14 @@ ACE_HF = "Serveurperso/ACE-Step-1.5-GGUF/resolve/main/"
 SA3M = "thepatch/stable-audio-3-medium-GGUF/resolve/main/"
 T5G = "thepatch/t5gemma-b-b-ul2-GGUF/resolve/main/"
 PIPER = "rhasspy/piper-voices/resolve/main/"
+TRELLIS_FILES = ("birefnet", "dinov3", "ss_flow", "ss_dec", "shape_flow_512", "shape_flow_1024", "shape_dec",
+                 "tex_flow_512", "tex_flow_1024", "tex_dec")
+
+
+def _trellis(sub):
+    """One complete TRELLIS.2 weight set; each precision lives in its own folder because the file names are the same."""
+    return [(f"ilintar/trellis2-gguf/resolve/main/{sub}{f}.gguf", f"models/3d/{sub or 'full/'}".rstrip("/"))
+            for f in TRELLIS_FILES]
 
 
 def _piper(*paths):
@@ -204,6 +215,20 @@ CATALOG = [
      "files": [(SA3M + f, SFX) for f in ("stable-audio-3-medium-dit-1.5B-v1.0-F32.gguf", "stable-audio-3-medium-same-l-v1.0-F32.gguf",
                                           "stable-audio-3-medium-conditioner-v1.0-F32.gguf")]
               + [(T5G + f, SFX) for f in ("t5gemma-b-b-ul2-encoder-0.3B-v1.0-F32.gguf", "t5gemma-b-b-ul2-v1.0-vocab.gguf")]},
+    # ---- 3D objects ----
+    {"id": "trellis2", "kinds": ["3d"], "name": "TRELLIS.2", "family": "trellis", "default": True, "engine": "trellis",
+     "res": 1024,
+     "desc": "3D-Objekte aus einem Bild oder einer Beschreibung, mit Farben und Material (Microsoft TRELLIS.2, 4 Mrd. "
+             "Parameter, Q8). Empfohlen für 16 GB, ein Objekt dauert einige Minuten.",
+     "size": 10.0, "vram": 12, "license": "MIT; DINOv3-Lizenz (Meta)", "filter": None, "files": _trellis("q8/")},
+    {"id": "trellis2-small", "kinds": ["3d"], "name": t("TRELLIS.2 klein", "TRELLIS.2 small"), "family": "trellis", "engine": "trellis",
+     "res": 512,
+     "desc": "Stärker komprimiert (Q4) und mit geringerer Auflösung für Grafikkarten mit 8 GB: gröbere Form, deutlich schneller.",
+     "size": 6.5, "vram": 8, "license": "MIT; DINOv3-Lizenz (Meta)", "filter": None, "files": _trellis("q4/")},
+    {"id": "trellis2-studio", "kinds": ["3d"], "name": "TRELLIS.2 Studio", "family": "trellis", "engine": "trellis",
+     "res": 1536,
+     "desc": "Volle Genauigkeit (BF16) und höchste Auflösung (1536) für Grafikkarten mit 32 GB: feinste Details, dauert am längsten.",
+     "size": 16.5, "vram": 32, "license": "MIT; DINOv3-Lizenz (Meta)", "filter": None, "files": _trellis("")},
     {"id": "qwen3-tts", "kinds": ["voice"], "name": "Qwen3-TTS 1.7B", "family": "qwentts", "default": True, "engine": "tts",
      "desc": "9 natürliche Stimmen in 10 Sprachen und Stimmen-Klonen aus einer kurzen Aufnahme.",
      "size": 4.4, "vram": 6, "license": "Apache-2.0", "filter": None,
@@ -231,6 +256,11 @@ CATALOG = [
 ]
 BY_ID = {m["id"]: m for m in CATALOG}
 DESC_EN = {
+    "trellis2": "3D objects from a picture or a description, with colors and materials (Microsoft TRELLIS.2, 4B parameters, "
+                "Q8). Recommended for 16 GB; one object takes a few minutes.",
+    "trellis2-small": "More compressed (Q4) and at a lower resolution for 8 GB graphics cards: rougher shape, much faster.",
+    "trellis2-studio": "Full precision (BF16) and the highest resolution (1536) for 32 GB graphics cards: finest details, "
+                       "takes the longest.",
     "qwen-image": "Best quality and very good text in images. Can also edit images. 2–3 minutes per image.",
     "z-image-turbo": "Very fast (under a minute), photorealistic, good text.",
     "flux2-klein-4b": "Newest FLUX, small and fast (4 steps). Creates and edits images.",
@@ -274,7 +304,7 @@ DESC_EN = {
 LICENSE_EN = {"Illustrious (frei, Namensnennung)": "Illustrious (free, attribution)",
               "FLUX.1 dev (nicht kommerziell)": "FLUX.1 dev (non-commercial)",
               "Stability Community (frei bis 1 Mio. USD Umsatz)": "Stability Community (free up to USD 1M revenue)",
-              "MIT / CC (siehe Stimmen)": "MIT / CC (see voices)"}
+              "MIT / CC (siehe Stimmen)": "MIT / CC (see voices)", "MIT; DINOv3-Lizenz (Meta)": "MIT; DINOv3 License (Meta)"}
 
 
 def path(src_dir) -> Path:
@@ -295,7 +325,7 @@ def installed(kind: str) -> list:
 
 
 ENGINES = {"sd": ("sd", "sd-cli.exe"), "sa3": ("sa3", "sa3-generate.exe"), "ace": ("ace", "ace-synth.exe"),
-           "tts": ("tts", "qwen-tts.exe"), "llama": ("llama", "llama-server.exe")}
+           "tts": ("tts", "qwen-tts.exe"), "llama": ("llama", "llama-server.exe"), "trellis": ("trellis", "trellis-cli.exe")}
 
 
 def _engine_ok(m) -> bool:
@@ -430,6 +460,17 @@ def install_llama(report=None):
     z.unlink()
 
 
+def install_trellis(report=None):
+    if next((HOME / "trellis").rglob(exe("trellis-cli.exe")), None):
+        return
+    if MAC:
+        raise RuntimeError(t("3D-Objekte gibt es auf dem Mac noch nicht.", "3D objects are not available on the Mac yet."))
+    z = HOME / "trellis" / TRELLIS_URL.rsplit("/", 1)[-1]
+    download(TRELLIS_URL, z, report)
+    unpack(z, HOME / "trellis")
+    z.unlink()
+
+
 def install_sa3(report=None):
     if next((HOME / "sa3").rglob(exe("sa3-generate.exe")), None):
         return
@@ -473,6 +514,8 @@ def install(model_id: str, report=None):
         install_sa3(report)
     elif eng == "llama":
         install_llama(report)
+    elif eng == "trellis":
+        install_trellis(report)
     elif eng in ("ace", "tts") and not _engine_ok(m):
         raise RuntimeError(t(f"Die Engine für {m['name']} fehlt in diesem Paket. Bitte das Release-Zip neu entpacken.", f"The engine for {m['name']} is missing from this package. Please unzip the release zip again."))
     for src, d in m["files"]:
@@ -491,7 +534,7 @@ def remove(model_id: str):
 
 if __name__ == "__main__":  # self-check: ids unique, every kind has a default, removal keeps shared files
     assert len(BY_ID) == len(CATALOG)
-    for kind in ("image", "edit", "video", "music", "sfx", "voice", "chat"):
+    for kind in ("image", "edit", "video", "music", "sfx", "voice", "chat", "3d"):
         assert any(kind in m["kinds"] and m.get("default") for m in CATALOG), kind
     assert {m["filter"] for m in CATALOG} <= {"offen", "wenig", "gefiltert", None}
     print("ok", len(CATALOG), "models")

@@ -2,7 +2,7 @@
   python web.py [--port 7860] [--host 0.0.0.0]
 Access needs the code in webui-key.txt (created on first start): open http://<pc>:<port>/?key=<code> once, then a cookie
 keeps you signed in. Jobs run one at a time (one GPU). Only files inside the output folder can be read or used as input."""
-import argparse, hmac, os, json, mimetypes, secrets, shutil, socket, sys, threading, time, traceback
+import argparse, hmac, os, json, mimetypes, secrets, shutil, socket, sys, threading, time, traceback, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
@@ -12,6 +12,8 @@ import chat  # noqa: E402
 import core  # noqa: E402
 import models  # noqa: E402
 from tools import TOOLS  # noqa: E402
+
+mimetypes.add_type("model/gltf-binary", ".glb")
 
 KEY_FILE = models.HOME / "webui-key.txt"
 PAGE = Path(__file__).parent / "web" / "index.html"
@@ -53,7 +55,7 @@ def files() -> list:
     if not core.OUT.is_dir():
         return []
     fs = [f for f in core.OUT.iterdir() if f.is_file() and f.suffix.lower() in
-          (".png", ".jpg", ".jpeg", ".webp", ".mp4", ".webm", ".wav", ".mp3", ".flac", ".ogg")]
+          (".png", ".jpg", ".jpeg", ".webp", ".mp4", ".webm", ".wav", ".mp3", ".flac", ".ogg", ".glb")]
     return [{"name": f.name, "mtime": f.stat().st_mtime} for f in sorted(fs, key=lambda f: f.stat().st_mtime, reverse=True)[:200]]
 
 
@@ -86,6 +88,21 @@ def run_job(jid: str, req: dict):
                 song = inside_out(str(core.OUT / Path(req["song"]).name))
                 chat.stop_server()
                 job["result"] = core.song_info(str(song), req.get("model", ""))
+            elif kind == "export3d":  # download a 3D object as STL/3MF/OBJ/PLY; OBJ comes zipped with its .mtl and texture
+                src = inside_out(str(core.OUT / Path(req["path"]).name))
+                fmt = str(req.get("format", "stl")).lower()
+                tmp = core.OUT / ".exports"
+                shutil.rmtree(tmp, ignore_errors=True)
+                made = core.export3d(str(src), fmt, str(tmp / f"{src.stem}.{fmt}"), float(req.get("size_mm", 100)))
+                name = f"{src.stem}_{fmt}.zip" if fmt == "obj" else made.name
+                if fmt == "obj":
+                    with zipfile.ZipFile(core.OUT / name, "w", zipfile.ZIP_DEFLATED) as z:
+                        for f in tmp.iterdir():
+                            z.write(f, f.name)
+                else:
+                    shutil.move(str(made), core.OUT / name)
+                shutil.rmtree(tmp, ignore_errors=True)
+                job["result"] = {"path": name}
             elif kind == "install":
                 models.install(req["id"], lambda f, d, t: emit({"file": f, "done": d, "total": t}))
                 job["result"] = {"ok": True}
@@ -150,6 +167,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(401 if u.path.startswith("/api") else 200, LOGIN.encode(), "text/html; charset=utf-8")
         if u.path == "/":
             return self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+        if u.path in ("/viewer3d.html", "/model-viewer.min.js"):  # the 3D viewer, shared with the desktop app
+            return self.send(200, (PAGE.parent / u.path[1:]).read_bytes(),
+                             "text/html; charset=utf-8" if u.path.endswith(".html") else "text/javascript")
+        if u.path.startswith("/thumb3d/"):  # the picture a 3D object was made from
+            thumb = next(core.THUMBS.glob(Path(u.path[9:]).stem + ".*"), None) if core.THUMBS.is_dir() else None
+            if not thumb:
+                return self.send(404, {"error": "not found"})
+            return self.send(200, thumb.read_bytes(), mimetypes.guess_type(thumb.name)[0] or "image/png")
         if u.path == "/api/status":
             return self.send(200, status())
         if u.path == "/api/files":

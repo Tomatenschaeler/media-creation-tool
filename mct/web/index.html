@@ -33,6 +33,9 @@ input[type=range] { padding: 0; }
 .stage { min-height: 320px; display: grid; place-items: center; text-align: center; color: var(--sub); }
 .stage img, .stage video { max-width: 100%; max-height: 70vh; border-radius: 6px; }
 .stage audio { width: min(520px, 100%); }
+.stage .view3d { width: 100%; height: min(70vh, 520px); border: 0; border-radius: 6px; background: var(--panel, transparent); }
+.export3d { display: grid; gap: 8px; width: 100%; text-align: left; margin-top: 8px; }
+.export3d input { width: 120px; }
 .bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; margin-top: 8px; }
 .bar > i { display: block; height: 100%; background: var(--acc); width: 0; transition: width .3s; }
 .err { color: var(--bad); white-space: pre-wrap; text-align: left; }
@@ -82,7 +85,8 @@ const $ = (h) => { const d = document.createElement("div"); d.innerHTML = h.trim
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const api = async (path, opt) => { const r = await fetch(path, opt); if (r.status === 401) location.reload(); return r.json(); };
 const fileUrl = (n) => "/files/" + encodeURIComponent(n);
-const media = (n) => /\.(png|jpe?g|webp)$/i.test(n) ? `<img src="${fileUrl(n)}" alt="">`
+const media = (n) => /\.glb$/i.test(n) ? `<iframe class="view3d" title="3D" src="/viewer3d.html?lang=${S.lang}&src=${encodeURIComponent(fileUrl(n))}"></iframe>`
+  : /\.(png|jpe?g|webp)$/i.test(n) ? `<img src="${fileUrl(n)}" alt="">`
   : /\.(mp4|webm)$/i.test(n) ? `<video src="${fileUrl(n)}" controls loop></video>`
   : `<audio src="${fileUrl(n)}" controls></audio>`;
 
@@ -110,6 +114,12 @@ const MODES = () => ({
              ["start", T("Teil ab Sekunde", "Part from second"), "number", 0], ["end", T("Teil bis Sekunde (-1 = Ende)", "Part to second (-1 = end)"), "number", -1],
              ["model", T("Modell", "Model"), "model", "music"], ["language", T("Gesangssprache", "Vocal language"), "select", "de", true, LANG_OPTS()]],
     ex: ["acoustic guitar ballad, soft female vocals", "rock version with distorted electric guitars and live drums", "lo-fi remix with mellow piano"] },
+  model3d: { tool: "generate_3d", title: T("3D-Objekt erstellen", "Create 3D object"), hint: T("Beschreibe ein Objekt oder lade ein Bild hoch (z. B. ein Foto einer Tasse). Das Ergebnis kannst du drehen und für Blender oder den 3D-Druck herunterladen.", "Describe an object or upload a picture (e.g. a photo of a cup). You can rotate the result and download it for Blender or 3D printing."), kind: "3d",
+    fields: [["prompt", T("Beschreibung (leer lassen, wenn du ein Bild nimmst)", "Description (leave empty when using a picture)"), "area"],
+             ["image_path", T("Oder aus einem Bild", "Or from a picture"), "file", "image/*"], ["model", T("Modell", "Model"), "model", "3d"],
+             ["texture", T("Farben und Material", "Colors and material"), "select", "true", true, [["true", T("Ja", "Yes")], ["false", T("Nein, nur Form (schneller)", "No, shape only (faster)")]]],
+             ["seed", "Seed (-1 = " + T("zufällig", "random") + ")", "number", -1, true]],
+    ex: ["a ceramic coffee mug with a handle", "a cute cartoon fox figurine", "a medieval wooden treasure chest", "a modern desk lamp"] },
   sfx: { tool: "generate_sfx", title: T("Sound-Effekt erstellen", "Create sound effect"), hint: T("Beschreibe das Geräusch, am besten auf Englisch.", "Describe the sound."), kind: "sfx",
     fields: [["prompt", T("Beschreibung", "Description"), "area"], ["seconds", T("Länge (Sekunden, Medium bis 120)", "Length (seconds, Medium up to 120)"), "range", 6, false, 1, 120], ["model", T("Modell", "Model"), "model", "sfx"]],
     ex: ["thunder rolling in the distance with light rain", "heavy wooden door creaking open"] },
@@ -120,7 +130,8 @@ const MODES = () => ({
     ex: [] },
 });
 const PAGES = () => [["chat", T("Assistent", "Assistant")], ["image", T("Bild", "Image")], ["edit", T("Bild bearbeiten", "Edit image")], ["video", "Video"],
-  ["music", T("Musik", "Music")], ["song", T("Song bearbeiten", "Edit song")], ["sfx", T("Sound-Effekte", "Sound effects")], ["voice", T("Stimme", "Voice")], ["models", T("Modelle", "Models")]];
+  ["music", T("Musik", "Music")], ["song", T("Song bearbeiten", "Edit song")], ["sfx", T("Sound-Effekte", "Sound effects")], ["voice", T("Stimme", "Voice")],
+  ["model3d", T("3D-Objekt", "3D object")], ["models", T("Modelle", "Models")]];
 
 function renderNav() {
   const nav = document.getElementById("nav");
@@ -255,9 +266,32 @@ function renderMode(m) {
     const r = await job({ type: "run", tool: m.tool, args });
     go.disabled = false;
     if (r.error) stage.innerHTML = `<div class="err">${esc(r.error)}</div>`;
-    else { stage.innerHTML = media(r.path) + `<p class="hint">${T("Fertig in", "Done in")} ${Math.round((Date.now() - t0) / 1000)} s · <a href="${fileUrl(r.path)}" download>${T("Herunterladen", "Download")}</a></p>`; loadGallery(); }
+    else { showResult(r.path, `${T("Fertig in", "Done in")} ${Math.round((Date.now() - t0) / 1000)} s · `); loadGallery(); }
   };
   loadGallery();
+}
+
+// One result on the stage; 3D objects also get downloads for 3D printing (STL/3MF, scaled to mm) and other programs
+function showResult(name, prefix) {
+  const stage = document.getElementById("stage");
+  stage.innerHTML = media(name) + `<p class="hint">${prefix}<a href="${fileUrl(name)}" download>${T("Herunterladen", "Download")}${/\.glb$/i.test(name) ? " (GLB: Blender, Windows 3D Viewer)" : ""}</a></p>`;
+  if (!/\.glb$/i.test(name)) return;
+  const box = $(`<div class="export3d"><b>${T("Exportieren", "Export")}</b>
+    <label>${T("Größe für den 3D-Druck (mm, größte Seite)", "Size for 3D printing (mm, largest side)")}<input type="number" value="100" min="1" max="2000"></label>
+    <div class="chips"></div></div>`);
+  for (const [fmt, label] of [["stl", T("STL (3D-Druck)", "STL (3D printing)")], ["3mf", T("3MF (3D-Druck)", "3MF (3D printing)")],
+                              ["obj", "OBJ (Blender, Maya, 3ds Max)"], ["ply", "PLY (MeshLab)"]]) {
+    const b = $(`<button type="button" class="chip">${esc(label)}</button>`);
+    b.onclick = async () => {
+      b.disabled = true; b.textContent = T("Wird umgewandelt …", "Converting …");
+      const r = await job({ type: "export3d", path: name, format: fmt, size_mm: Number(box.querySelector("input").value) || 100 });
+      b.disabled = false; b.textContent = label;
+      if (r.error) return alert(r.error);
+      const a = document.createElement("a"); a.href = fileUrl(r.path); a.download = r.path; document.body.append(a); a.click(); a.remove();
+    };
+    box.querySelector(".chips").append(b);
+  }
+  stage.append(box);
 }
 
 async function loadGallery() {
@@ -267,15 +301,15 @@ async function loadGallery() {
   if (!g) return;
   g.innerHTML = "";
   for (const f of fs.slice(0, 60)) {
-    const b = $(`<button title="${esc(f.name)}">${/\.(png|jpe?g|webp)$/i.test(f.name) ? `<img loading="lazy" src="${fileUrl(f.name)}" alt="">` : /\.(mp4|webm)$/i.test(f.name) ? `<video src="${fileUrl(f.name)}#t=0.5" muted></video>` : "♪ " + esc(f.name.split("_")[0])}</button>`);
-    b.onclick = () => document.getElementById("stage").innerHTML = media(f.name) + `<p class="hint"><a href="${fileUrl(f.name)}" download>${T("Herunterladen", "Download")}</a></p>`;
+    const b = $(`<button title="${esc(f.name)}">${/\.(png|jpe?g|webp)$/i.test(f.name) ? `<img loading="lazy" src="${fileUrl(f.name)}" alt="">` : /\.(mp4|webm)$/i.test(f.name) ? `<video src="${fileUrl(f.name)}#t=0.5" muted></video>` : /\.glb$/i.test(f.name) ? `<img loading="lazy" src="/thumb3d/${encodeURIComponent(f.name)}" alt="3D" onerror="this.replaceWith('3D')">` : "♪ " + esc(f.name.split("_")[0])}</button>`);
+    b.onclick = () => showResult(f.name, "");
     g.append(b);
   }
 }
 
 // ---------- assistant ----------
 const TOOLNAMES = () => ({ generate_image: T("Bild wird erstellt", "Creating image"), edit_image: T("Bild wird bearbeitet", "Editing image"),
-  generate_video: T("Video wird erstellt", "Creating video"), generate_music: T("Musik wird erstellt", "Creating music"), edit_song: T("Song wird verändert", "Changing the song"),
+  generate_video: T("Video wird erstellt", "Creating video"), generate_music: T("Musik wird erstellt", "Creating music"), generate_3d: T("3D-Objekt wird erstellt", "Creating 3D object"), edit_song: T("Song wird verändert", "Changing the song"),
   generate_sfx: T("Sound-Effekt wird erstellt", "Creating sound effect"), generate_speech: T("Sprache wird erstellt", "Creating speech"),
   save_voice: T("Stimme wird gespeichert", "Saving voice") });
 function renderChat() {
@@ -313,7 +347,7 @@ function renderChat() {
 
 // ---------- models ----------
 const FILTER = () => ({ offen: T("Ohne Inhaltsfilter", "No content filter"), wenig: T("Wenig gefiltert", "Lightly filtered"), gefiltert: T("Gefiltert", "Filtered") });
-const KINDS = () => ({ chat: T("Assistent", "Assistant"), music: T("Musik", "Music"), sfx: T("Sound-Effekte", "Sound effects"), voice: T("Stimmen", "Voices"), image: T("Bilder", "Images"), edit: T("Bearbeiten", "Edit"), video: "Video" });
+const KINDS = () => ({ chat: T("Assistent", "Assistant"), music: T("Musik", "Music"), sfx: T("Sound-Effekte", "Sound effects"), voice: T("Stimmen", "Voices"), image: T("Bilder", "Images"), edit: T("Bearbeiten", "Edit"), video: "Video", "3d": T("3D-Objekte", "3D objects") });
 let mf = { kind: "", censor: "", size: 99, installed: false, cpu: null };
 
 function renderModels() {

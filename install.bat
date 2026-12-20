@@ -16,7 +16,7 @@ if not exist "tools\uv.exe" (
 if not exist ".venv\Scripts\python.exe" (
   tools\uv.exe venv --python 3.11 --python-preference only-managed .venv || goto :fail
 )
-tools\uv.exe pip install --python .venv\Scripts\python.exe --quiet piper-tts || goto :fail
+tools\uv.exe pip install --python .venv\Scripts\python.exe --quiet piper-tts trimesh numpy pillow || goto :fail
 .venv\Scripts\python.exe setup.py %*
 set "RC=%errorlevel%"
 if not defined MCT_NESTED pause

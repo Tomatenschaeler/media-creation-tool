@@ -42,6 +42,9 @@ def call_tool(rid, p):
         elif path.suffix in (".mp4", ".webm", ".avi"):
             frame = core.poster(path)
             shown = media(frame) if frame else None
+        elif path.suffix == ".glb":  # chats cannot show 3D: show the picture it was made from
+            thumb = next(core.THUMBS.glob(path.stem + ".*"), None)
+            shown = media(thumb) if thumb else None
         else:
             shown = media(path)
         if shown:
